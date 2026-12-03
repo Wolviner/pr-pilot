@@ -59,6 +59,46 @@ def _passed(report: TestReport, test_id: str) -> bool:
     return report.outcomes.get(test_id) == TestOutcome.passed
 
 
+def _function_id(test_id: str) -> str:
+    """Test id without parameters: ``f.py::test_x[2026-12-03 08:20]`` -> ``f.py::test_x``."""
+    return test_id.split("[", 1)[0]
+
+
+def newly_passing(baseline: TestReport, after: TestReport, test_files: set[str]) -> list[str]:
+    """Tests from ``test_files`` that pass after but did not pass at baseline (fail_to_pass).
+
+    A test missing from the baseline (its file failed to import) counts only if no instance of
+    the same test function passed at baseline, so clock-parametrized ids are never picked up.
+    """
+    base_functions = {_function_id(t) for t in baseline.passing()}
+    out = []
+    for test_id in sorted(after.passing() - baseline.passing()):
+        if test_id.split("::")[0] not in test_files:
+            continue
+        if test_id in baseline.outcomes or _function_id(test_id) not in base_functions:
+            out.append(test_id)
+    return out
+
+
+def regressed(baseline_passing: set[str], after: TestReport) -> list[str]:
+    """Baseline-passing tests that no longer pass.
+
+    A test present after the change regresses if it does not pass. A test that disappeared only
+    counts if no instance of the same test function passes any more: parametrized ids built from
+    the clock (``datetime.now()``) change on every run, but an import error that removes a whole
+    file's tests is still caught.
+    """
+    passing_functions = {_function_id(t) for t in after.passing()}
+    out = []
+    for test_id in sorted(baseline_passing):
+        if test_id in after.outcomes:
+            if not _passed(after, test_id):
+                out.append(test_id)
+        elif _function_id(test_id) not in passing_functions:
+            out.append(test_id)
+    return out
+
+
 def grade(
     task: Task, task_dir: Path, agent_diff: str, sandbox: DockerSandbox | None = None
 ) -> GradeResult:
@@ -84,7 +124,7 @@ def grade(
         after = sandbox.run_tests(ws.workspace_id, keep_going=True)
         f2p = {t: _passed(after, t) for t in task.fail_to_pass}
         p2p = sorted(t for t in baseline.passing() if t not in f2p)
-        regressions = [t for t in p2p if not _passed(after, t)]
+        regressions = regressed(set(p2p), after)
         resolved = bool(f2p) and all(f2p.values()) and not regressions
         return GradeResult(resolved, f2p, regressions, dropped)
     finally:

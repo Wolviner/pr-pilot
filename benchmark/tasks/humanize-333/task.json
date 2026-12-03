@@ -1,0 +1,25 @@
+{
+  "task_id": "humanize-333",
+  "repo": "python-humanize/humanize",
+  "base_commit": "08cf2c3026cfd7c553e397e1d91ea069eb2a4978",
+  "issue_number": 333,
+  "issue_title": "naturaldelta() raises OverflowError on float('inf') instead of returning it unchanged",
+  "issue_body": "### Summary\n`naturaldelta()` documents that a non-finite float value is \"returned unchanged.\" `nan` is handled (its `int()` raises `ValueError`, which is caught), but `float('inf')`/`float('-inf')` raise an uncaught `OverflowError` from `int(value)`, because the `except (ValueError, TypeError)` clause omits `OverflowError`. The behavior is asymmetric and contradicts the docstring.\n\n### Reproduction\n```python\nimport humanize\nprint(humanize.naturaldelta(float(\"nan\")))   # 'nan'   (handled)\nprint(humanize.naturaldelta(float(\"inf\")))   # OverflowError: cannot convert float infinity to integer\n```\n\n### Expected\n`naturaldelta(float(\"inf\"))` returns the value unchanged (symmetric with `nan`), per the docstring.\n\n### Actual\nUncaught `OverflowError`.\n\n### Fix sketch\nInclude `OverflowError` in the caught exceptions around the `int(value)` guard (time.py ~L149).\n\n### Environment\nhumanize 4.15.1.dev (main @ c2c410c), Python 3.12.\n",
+  "setup_cmds": [
+    "pip install -e .[tests]",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_time.py::test_naturaldelta_non_finite[-inf--inf]",
+    "tests/test_time.py::test_naturaldelta_non_finite[inf-inf]"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "source_url": "https://github.com/python-humanize/humanize/pull/334"
+}

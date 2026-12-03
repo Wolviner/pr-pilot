@@ -1,0 +1,22 @@
+{
+  "task_id": "humanize-51",
+  "repo": "python-humanize/humanize",
+  "base_commit": "471cd9b3492318ef639973d29ba929ca458068db",
+  "issue_number": 51,
+  "issue_title": "Filesize i18n not working for French",
+  "issue_body": "### What did you do?\n```python\nimport humanize\nhumanize.i18n.activate(\"fr\")\nprint(humanize.naturalsize(42))         # => '42 Bytes'\nprint(humanize.naturalsize(42_000))     # => '42.0 kB'\nprint(humanize.naturalsize(42_000_000)) # => '42.0 MB'\n```\n\n### What did you expect to happen?\n```python\nimport humanize\nhumanize.i18n.activate(\"fr\")\nprint(humanize.naturalsize(42))         # =>  '42 octets'\nprint(humanize.naturalsize(42_000))     # => '42,0 Ko'\nprint(humanize.naturalsize(42_000_000)) # => '42,0 Mo'\n```\n### What versions are you using?\n\n* OS: ubuntu\n* Python: 3.9.6\n* Humanize:  4.3.0\n",
+  "setup_cmds": [
+    "pip install -e .[tests]",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/python-humanize/humanize/pull/294"
+}

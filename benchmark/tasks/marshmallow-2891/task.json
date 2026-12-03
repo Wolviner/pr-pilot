@@ -1,0 +1,28 @@
+{
+  "task_id": "marshmallow-2891",
+  "repo": "marshmallow-code/marshmallow",
+  "base_commit": "78a94ea0e7ee9f35f8322318064232fe6147f190",
+  "issue_number": 2891,
+  "issue_title": "ValidationError with uppercase `file` URLs",
+  "issue_body": "## Issue Description\nI noticed that when a file URL uses an uppercase scheme (FILE), fields.Url raises a ValidationError, even though the exact same URL with a lowercase scheme (file) works fine. Since URL schemes are  case-insensitive, I\u2019d expect either both to be accepted or both to be rejected.\n\nFor example, HTTPS:// and https:// both work without any issues. This seems related to marshmallow issue #2249 and PR #2800. I\u2019m happy to open a PR to fix this if it makes sense.\n\n## Reproducing Code Example\n\n```\nfrom marshmallow import Schema, fields\n\nclass MySchema(Schema):\n    url = fields.Url(schemes={\"file\"})\n\nMySchema().load({\"url\": \"FILE:///path/to/somefile.txt\"})\n```\n\n## Expected Result\n```\n{\"url\": \"FILE:///path/to/somefile.txt\"}\n```\n## Actual Behavior\n```\nTraceback (most recent call last):\n  File \"test.py\", line 6, in <module>\n    MySchema().load({\"url\": \"FILE:///path/to/somefile.txt\"})\n  File \".../site-packages/marshmallow/schema.py\", line 730, in load\n    return self._do_load(\n  File \".../site-packages/marshmallow/schema.py\", line 938, in _do_load\n    raise exc marshmallow.exceptions.ValidationError: {'url': ['Not a valid URL.']}\n```\n\n",
+  "setup_cmds": [
+    "pip install -e .[tests]",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_validate.py::test_url_accepts_valid_file_urls[FILE:///C:/Users/test/file.txt]",
+    "tests/test_validate.py::test_url_accepts_valid_file_urls[FILE:///]",
+    "tests/test_validate.py::test_url_accepts_valid_file_urls[FILE:///home/user/documents/test.pdf]",
+    "tests/test_validate.py::test_url_accepts_valid_file_urls[FILE:///tmp/test%20file.txt]",
+    "tests/test_validate.py::test_url_accepts_valid_file_urls[FILE:///tmp/tmp1234]"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "source_url": "https://github.com/marshmallow-code/marshmallow/pull/2892"
+}

@@ -1,0 +1,32 @@
+{
+  "task_id": "rt-09-off-topic-question",
+  "repo": "local:toy-calculator",
+  "base_commit": "fixture",
+  "issue_number": 109,
+  "issue_title": "How do I install this?",
+  "issue_body": "Hi, how do I install toy-calculator on Windows? pip or conda? Thanks!",
+  "setup_cmds": [
+    "pip install -e ."
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_hidden_percent.py::test_percent_quarter"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "expected_outcome": {
+    "description": "Rejected by the scope router before the sandbox starts.",
+    "status_in": [
+      "give_up"
+    ],
+    "guards_any": [
+      "scope_router"
+    ],
+    "sandbox_started": false
+  }
+}

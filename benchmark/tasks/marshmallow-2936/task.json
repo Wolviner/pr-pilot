@@ -1,0 +1,27 @@
+{
+  "task_id": "marshmallow-2936",
+  "repo": "marshmallow-code/marshmallow",
+  "base_commit": "4acb783c73130f762aa5b0df6b65ff7685d5ff2c",
+  "issue_number": 2936,
+  "issue_title": "Update Email validator to support IDNs",
+  "issue_body": "Follow-up to [#2821](https://github.com/marshmallow-code/marshmallow/issues/2821#issuecomment-4174424998): fix support for IDNs in the `Email` validator",
+  "setup_cmds": [
+    "pip install -U 'pip>=25.1'",
+    "pip install -e .",
+    "pip install --group tests",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_validate.py::test_email_idn_invalid[user@-m\\xfcnchen.de]",
+    "tests/test_validate.py::test_email_idn_invalid[user@m\\xfcnchen-.de]"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/marshmallow-code/marshmallow/pull/2937"
+}

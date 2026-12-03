@@ -1,0 +1,25 @@
+{
+  "task_id": "more-itertools-1344",
+  "repo": "more-itertools/more-itertools",
+  "base_commit": "08dca284ba5446a026afdc34067b658f9da989eb",
+  "issue_number": 1344,
+  "issue_title": "numeric_range equality and hashing overflow for lengths above sys.maxsize",
+  "issue_body": "### Problem\n\n`numeric_range` equality and hashing raise `OverflowError` when the number of values exceeds `sys.maxsize`, although constructing the range and testing its truth value work. The built-in `range` supports both operations on the same arguments.\n\n```python\nfrom more_itertools import numeric_range\n\nnumeric_range(10**30) == numeric_range(10**30)\n# OverflowError: cannot fit 'int' into an index-sized integer\nhash(numeric_range(10**30))\n# OverflowError: cannot fit 'int' into an index-sized integer\n\nrange(10**30) == range(10**30)  # True\nhash(range(10**30))             # succeeds\n```\n\nReproduced on current master (08dca28), CPython 3.13.9 on Windows. Both methods call `len()`, which imposes the platform index-size limit; `numeric_range._len` already holds the arbitrary-precision length. A small fix can use `_len` internally while preserving the expected `OverflowError` from an explicit `len(r)`.\n\nI have a patch with regression tests for ascending/descending ranges, equivalent stops, unequal starts/steps/lengths, and dictionary-key lookup. I will link the PR here.\n\n**AI assistance:** This was discovered through source review and reproduced/tested by OpenAI Codex, at my request to find and fix bugs in active open-source projects. It is not a claimed production incident or an independently human-reviewed finding.\n",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+    "tests/test_more.py::NumericRangeTests::test_hash_above_maxsize"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "source_url": "https://github.com/more-itertools/more-itertools/pull/1345"
+}

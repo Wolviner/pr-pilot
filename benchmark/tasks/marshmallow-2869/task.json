@@ -1,0 +1,24 @@
+{
+  "task_id": "marshmallow-2869",
+  "repo": "marshmallow-code/marshmallow",
+  "base_commit": "070dde08bad456e743a0d2e1842c142a799a9568",
+  "issue_number": 2869,
+  "issue_title": "`OneOf.options()` emits extra pairs when labels outnumber choices",
+  "issue_body": "`marshmallow.validate.OneOf.options()` is supposed to \u201creturn the (value, label) pairs, where value is a string associated with each choice.\u201d However the implementation zips `choices` and `labels` with `zip_longest(..., fillvalue=\"\")`, so it produces as many pairs as the longer input. When `labels` is longer than `choices`, `options()` yields phantom entries whose value is the empty string, even though no such choice exists. \nBetter to raise a ValueErorr?\n\n\n```python\nfrom marshmallow.validate import OneOf\n\noneof = OneOf(choices=[], labels=[\"extra\"])\nprint(list(oneof.options()))\n# Expected: []\n# Actual: [('', 'extra')]  # bogus option with empty string value\n```\n\n> Note: This issue was identified by an automated testing tool for academic research and manually verified. If you have any concerns about this type of reporting, please let me know, and I will adjust my workflow accordingly.",
+  "setup_cmds": [
+    "pip install -e .[tests]",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_validate.py::test_oneof_options"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/marshmallow-code/marshmallow/pull/2909"
+}

@@ -1,0 +1,25 @@
+diff --git a/tests/test_formatter.py b/tests/test_formatter.py
+index b09b778..5386828 100644
+--- a/tests/test_formatter.py
++++ b/tests/test_formatter.py
+@@ -17,6 +17,7 @@ from arrow import (
+     FORMAT_RFC1123,
+     FORMAT_RFC2822,
+     FORMAT_RFC3339,
++    FORMAT_RFC3339_STRICT,
+     FORMAT_RSS,
+     FORMAT_W3C,
+ )
+@@ -258,6 +259,12 @@ class TestFormatterBuiltinFormats:
+             == "1975-12-25 14:15:16-05:00"
+         )
+ 
++    def test_rfc3339_strict(self):
++        assert (
++            self.formatter.format(self.datetime, FORMAT_RFC3339_STRICT)
++            == "1975-12-25T14:15:16-05:00"
++        )
++
+     def test_rss(self):
+         assert (
+             self.formatter.format(self.datetime, FORMAT_RSS)

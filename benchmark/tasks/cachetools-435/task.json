@@ -1,0 +1,25 @@
+{
+  "task_id": "cachetools-435",
+  "repo": "tkem/cachetools",
+  "base_commit": "0985ec0d8fefdce90bcbba2dfe88117dad9bb6f6",
+  "issue_number": 435,
+  "issue_title": "cachedmethod class access loses the explicitly supplied instance",
+  "issue_body": "**Describe the bug**\n\nCalling an instance method decorated with `cachedmethod` through its class raises `AttributeError`, even when the instance is explicitly supplied. This worked in cachetools 6.2.0 and fails on current master `9976f1a8076631560f49c5b0dfda7e4d00ee0a4a` (7.2.1), on Windows with Python 3.12.14.\n\n**Expected result**\n\n`Example.value(example, 3)` should behave like `example.value(3)`, including using the instance's cache. This is ordinary instance-method access, not `@classmethod` usage.\n\n**Actual result**\n\nThe instance call returns `6`. The class call raises `AttributeError: 'NoneType' object has no attribute 'cache'`.\n\n**Reproduction steps**\n\n```python\nfrom cachetools import Cache, cachedmethod\n\nclass Example:\n    def __init__(self):\n        self.cache = Cache(2)\n\n    @cachedmethod(lambda self: self.cache)\n    def value(self, number):\n        return number * 2\n\nexample = Example()\nprint(example.value(3))\nprint(Example.value(example, 3))\n```\n\nIn `_DescriptorBase.__get__`, class access (`obj is None`) returns `self.Wrapper(None)`. Calling that wrapper then evaluates the cache factory with `None` instead of binding the supplied instance.\n\nA possible fix is to return an unbound callable that binds the explicit instance through the descriptor before invoking its existing wrapper. That would reuse the per-instance wrapper, cache, locking and statistics. It should retain the existing autospec behavior and deprecated classmethod tests.\n\nAI assistance: Codex inspected the code and ran the reproducer against current master and the separately installed 6.2.0 package. This report is an autonomous, user-authorized contribution; no manual human review is claimed.\n",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_cachedmethod.py::UnboundMethodTest::test_base_class_call",
+    "tests/test_cachedmethod.py::UnboundMethodTest::test_class_call"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "source_url": "https://github.com/tkem/cachetools/pull/436"
+}

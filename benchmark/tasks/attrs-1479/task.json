@@ -1,0 +1,42 @@
+{
+  "task_id": "attrs-1479",
+  "repo": "python-attrs/attrs",
+  "base_commit": "f3bcc37c3d2dc3199715f825a86b748c3b3805f9",
+  "issue_number": 1479,
+  "issue_title": "Alias not available during field transformation",
+  "issue_body": "Hi, I'm not sure if this is a bug or a \"feature\" that is documented somewhere. At least, I haven't encountered it before, so I thought I'd better double-check.\n\nIs it expected that the `alias` property is `None` during field transformation? Has this something to do with the fact that the class is not yet fully built at this stage? But since all information is pretty much already available at this point, I'm wondering if this is unintended ... \ud83e\udd14 \n\n```python\nfrom attrs import define, field, fields\n\n\ndef f(cls, x):\n    print(\"During field transformation:\\n-------------------------------\")\n    for y in x:\n        print(y.alias)\n    return x\n\n\n@define(field_transformer=f)\nclass C:\n    _auto_stripped: int = field(default=0)\n    _auto_stripped_with_alias: int = field(default=0, alias=\"_auto_stripped_with_alias\")\n    regular: int = field(default=0)\n    regular_with_alias: int = field(default=0, alias=\"regular_with_alias\")\n\n\nprint(\"\\nAfter class creation:\\n-------------------------------\")\nfor fld in fields(C):\n    print(fld.alias)\n```\n\nGives:\n```bash\nDuring field transformation:\n-------------------------------\nNone\n_auto_stripped_with_alias\nNone\nregular_with_alias\n\nAfter class creation:\n-------------------------------\nauto_stripped\n_auto_stripped_with_alias\nregular\nregular_with_alias\n```",
+  "setup_cmds": [
+    "pip install -U 'pip>=25.1'",
+    "pip install -e .",
+    "pip install --group tests",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_functional.py::TestFunctional::test_fields[C2Slots]",
+    "tests/test_functional.py::TestFunctional::test_fields[C2]",
+    "tests/test_functional.py::TestFunctional::test_programmatic",
+    "tests/test_hooks.py::TestTransformHook::test_hook_alias_available",
+    "tests/test_hooks.py::TestTransformHook::test_hook_conflicting_defaults_after_reorder",
+    "tests/test_hooks.py::TestTransformHook::test_hook_evolve_alias_sets_not_default",
+    "tests/test_hooks.py::TestTransformHook::test_hook_evolve_name_keeps_explicit_alias",
+    "tests/test_hooks.py::TestTransformHook::test_hook_evolve_name_updates_auto_alias",
+    "tests/test_hooks.py::TestTransformHook::test_hook_explicit_alias_matching_default",
+    "tests/test_hooks.py::TestTransformHook::test_hook_new_field_without_alias",
+    "tests/test_make.py::TestInitAlias::test_alias_is_default",
+    "tests/test_make.py::TestInitAlias::test_alias_is_default_pickle_roundtrip",
+    "tests/test_make.py::TestInitAlias::test_can_unpickle_25_3_attributes[pickle_data0-x-x-True]",
+    "tests/test_make.py::TestInitAlias::test_can_unpickle_25_3_attributes[pickle_data1-_y-y-True]",
+    "tests/test_make.py::TestInitAlias::test_can_unpickle_25_3_attributes[pickle_data2-z-_z_-False]",
+    "tests/test_make.py::TestTransformAttrs::test_conflicting_defaults",
+    "tests/test_make.py::TestTransformAttrs::test_these"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "hard",
+  "license": "MIT",
+  "source_url": "https://github.com/python-attrs/attrs/pull/1509"
+}

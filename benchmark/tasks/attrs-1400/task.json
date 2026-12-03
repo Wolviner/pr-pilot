@@ -1,0 +1,27 @@
+{
+  "task_id": "attrs-1400",
+  "repo": "python-attrs/attrs",
+  "base_commit": "3a68d4913221abc6f8ad3be50937f7ae49300a98",
+  "issue_number": 1400,
+  "issue_title": "Allow attrs class object as input of attrs.fields",
+  "issue_body": "Unless I am mistaken, one cannot use `attrs.fields` on a attrs class object, unlike `attrs.has`. The workaround is simple, either `attrs.fields(type(obj))` or `obj.__attrs_attrs__`. It would be nice to be able to use `attrs.fields` directly.\n\n```python\n\n@attrs.define\nclass Hello():\n    a = attrs.field()\n    b = attrs.field()\n\n# This works\nattrs.fields(Hello)\n\n# But this doesn't (yet)\nattrs.fields(Hello(1, 2))\n\n# NB: this works though\nattrs.has(Hello)\nattrs.has(Hello(1, 2))\n\n```\n\nThanks for the awesome library",
+  "setup_cmds": [
+    "pip install -U 'pip>=25.1'",
+    "pip install -e .",
+    "pip install --group tests",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_make.py::TestFields::test_handler_non_attrs_instance",
+    "tests/test_make.py::TestFields::test_instance"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/python-attrs/attrs/pull/1529"
+}

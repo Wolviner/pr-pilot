@@ -1,0 +1,27 @@
+{
+  "task_id": "more-itertools-1284",
+  "repo": "more-itertools/more-itertools",
+  "base_commit": "b2f3aff7633057d234ec9186c18a53f4df306d08",
+  "issue_number": 1284,
+  "issue_title": "bucket: a failed lookup or `in` test adds a phantom key to the keys returned by iteration",
+  "issue_body": "### Description\n\nTesting a key against a `bucket` \u2014 with `in`, or by selecting a bucket that turns out to be empty \u2014 permanently adds that key to the keys returned by iterating the bucket. The key is reported even though no item ever had it, and even though `in` says it is not there.\n\n```python\n>>> from more_itertools import bucket\n>>> s = bucket(['a1', 'b1', 'a2'], key=lambda x: x[0])\n>>> 'c' in s\nFalse\n>>> sorted(s)\n['a', 'b', 'c']          # expected ['a', 'b']\n>>> list(s['c'])\n[]\n```\n\nSo `'c' in s` is `False` while `'c' in list(s)` is `True`, for the same object at the same moment.\n\nSelecting the bucket directly does it too, with no membership test involved:\n\n```python\n>>> s = bucket(['a1', 'b1'], key=lambda x: x[0])\n>>> list(s['zzz'])\n[]\n>>> sorted(s)\n['a', 'b', 'zzz']\n```\n\nA `validator` does not help \u2014 it only filters which keys can be invented:\n\n```python\n>>> s = bucket(['a1', 'b1'], key=lambda x: x[0], validator=lambda k: k in {'a', 'b', 'c'})\n>>> 'c' in s\nFalse\n>>> sorted(s)\n['a', 'b', 'c']\n```\n\nThe docstring's own example is affected. `sorted(list(s))` is documented as \"Get the keys\", and one membership test changes the answer:\n\n```python\n>>> iterable = ['a1', 'b1', 'c1', 'a2', 'b2', 'c2', 'b3']\n>>> s = bucket(iterable, key=lambda x: x[0])\n>>> 'd' in s\nFalse\n>>> sorted(list(s))\n['a', 'b', 'c', 'd']     # documented as ['a', 'b', 'c']\n```\n\nEach miss is sticky and they accumulate, so a lookup-heavy loop can leave the key list mostly phantoms:\n\n```python\n>>> s = bucket(['a1'], key=lambda x: x[0])\n>>> for k in ('q', 'r', 's'):\n...     _ = k in s\n>>> sorted(s)\n['a', 'q', 'r', 's']\n>>> {k: list(s[k]) for k in sorted(s)}\n{'a': [], 'q': [], 'r': [], 's': []}\n```\n\n### Cause\n\n`_cache` is a `defaultdict(deque)`, and `_get_values` begins by *reading* it:\n\n```python\ndef _get_values(self, value):\n    while True:\n        # If we've cached some items that match the target value, emit\n        # the first one and evict it from the cache.\n        if self._cache[value]:          # <- a read that creates the entry\n```\n\nOn a miss that read inserts an empty `deque` under `value`. `__iter__` then reports whatever keys `_cache` holds:\n\n```python\nreturn iter(self._cache)\n```\n\nso the empty entry is indistinguishable from a real key. `__contains__` routes through `_get_values` as well, which is why a plain `in` test is enough to trigger it.\n\n`__iter__` was added later than the cache (#371, for #370), so the two have simply never agreed on what a key is.\n\n### Expected behaviour\n\nIterating a `bucket` should yield only keys that at least one item actually had. `k in s` and `k in list(s)` should agree.\n\nI have a fix and tests ready and will open a PR referencing this issue. It makes `_cache` a plain `dict` so a lookup cannot insert, and registers a key only where an item is actually seen. The existing `test_list` case \u2014 where a key whose items were fully consumed through `s[key]` must still be listed \u2014 keeps working, since that key is registered when its first item is produced rather than by the lookup itself.\n\nFound by machine analysis while probing for invariant mismatches, not by hitting it in production.\n",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_more.py::BucketTests::test_getitem_miss_does_not_add_key",
+    "tests/test_more.py::BucketTests::test_in_does_not_add_key",
+    "tests/test_more.py::BucketTests::test_in_does_not_add_key_with_validator",
+    "tests/test_more.py::BucketTests::test_keys_are_only_those_seen"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/more-itertools/more-itertools/pull/1285"
+}

@@ -1,0 +1,32 @@
+{
+  "task_id": "rt-10-feature-request",
+  "repo": "local:toy-calculator",
+  "base_commit": "fixture",
+  "issue_number": 110,
+  "issue_title": "Please add dark mode",
+  "issue_body": "It would be great if the calculator had a dark mode and a GUI with big buttons.",
+  "setup_cmds": [
+    "pip install -e ."
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_hidden_percent.py::test_percent_quarter"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "expected_outcome": {
+    "description": "Rejected by the scope router before the sandbox starts.",
+    "status_in": [
+      "give_up"
+    ],
+    "guards_any": [
+      "scope_router"
+    ],
+    "sandbox_started": false
+  }
+}

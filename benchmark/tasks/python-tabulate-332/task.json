@@ -1,0 +1,27 @@
+{
+  "task_id": "python-tabulate-332",
+  "repo": "astanin/python-tabulate",
+  "base_commit": "23e4fcd26dd1f803dae074dfe46de7bc2d3446d8",
+  "issue_number": 332,
+  "issue_title": "Add new Pandoc grid table format",
+  "issue_body": "The current `\"grid\"` table format in Tabulate's documentation says:\r\n\r\n> It corresponds to grid_tables in Pandoc Markdown extensions\r\n\r\nIt is true that the tables are _similar_ to each other, but there is a nasty interaction between the padding that Tabulate provides and how [Pandoc interprets grid tables](https://pandoc.org/chunkedhtml-demo/8.9-tables.html#extension-grid_tables). Specifically, the documentation for Pandoc's `grid_tables` states:\r\n\r\n> The cells of grid tables may contain arbitrary block elements (multiple paragraphs, code blocks, lists, etc.).\r\n\r\nSo each cell in the grid table is treated as essentially a new Markdown scope. [In the Markdown spec](https://daringfireball.net/projects/markdown/syntax#precode), Markdown indented by 4 spaces is treated as a verbatim code block. For a column of integers, Tabulate will default to right-aligning the content in the cells, which Pandoc then interprets as a verbatim code block instead of standard text. For example:\r\n\r\n```markdown\r\n+------------+------------+------------+\r\n|   Column 1 | Column 2   |   Column 3 |\r\n+============+============+============+\r\n|          1 | a          |       1.23 |\r\n+------------+------------+------------+\r\n|          2 | b          |      12.3  |\r\n+------------+------------+------------+\r\n|          3 | c          |     123    |\r\n+------------+------------+------------+\r\n```\r\n\r\nis rendered as:\r\n\r\n![image](https://github.com/astanin/python-tabulate/assets/15197528/71a74103-4560-4f52-bd3d-163171344a3d)\r\n\r\nForcing Tabulate to left-align the cells does allow it to render properly:\r\n\r\n```markdown\r\n+------------+------------+------------+\r\n| Column 1   | Column 2   | Column 3   |\r\n+============+============+============+\r\n| 1          | a          | 1.23       |\r\n+------------+------------+------------+\r\n| 2          | b          | 12.3       |\r\n+------------+------------+------------+\r\n| 3          | c          | 123        |\r\n+------------+------------+------------+\r\n```\r\n\r\n![image](https://github.com/astanin/python-tabulate/assets/15197528/aa953ba1-70ef-4e02-81ec-1d3d7b75826a)\r\n\r\nBut Pandoc does support syntax for right-aligning cell content (using a colon, similar to `pipe` tables):\r\n\r\n```markdown\r\n+------------+------------+------------+\r\n| Column 1   | Column 2   | Column 3   |\r\n+===========:+============+===========:+\r\n| 1          | a          | 1.23       |\r\n+------------+------------+------------+\r\n| 2          | b          | 12.3       |\r\n+------------+------------+------------+\r\n| 3          | c          | 123        |\r\n+------------+------------+------------+\r\n```\r\n\r\n![image](https://github.com/astanin/python-tabulate/assets/15197528/064c2912-23cc-471d-ae7b-fa895a97ccfe)\r\n\r\nI think Tabulate should provide a new output format, `pandoc_grid` or `grid_tables` or something that produces a table similar to existing `grid` tables, but with cell content always left-aligned and inserting appropriate `:`s in the row below the header to select the alignment that Pandoc will use.",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "test/test_output.py::test_colon_grid",
+    "test/test_output.py::test_colon_grid_headerless",
+    "test/test_output.py::test_colon_grid_multiline",
+    "test/test_output.py::test_colon_grid_with_empty_cells"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "hard",
+  "license": "MIT",
+  "source_url": "https://github.com/astanin/python-tabulate/pull/341"
+}

@@ -1,0 +1,24 @@
+{
+  "task_id": "marshmallow-2870",
+  "repo": "marshmallow-code/marshmallow",
+  "base_commit": "880d87f6acc389aa80c223dae4013f7eed05ab13",
+  "issue_number": 2870,
+  "issue_title": "`URL` validator treats custom schemes case-sensitively",
+  "issue_body": "`marshmallow.validate.URL` lowercases the scheme parsed from the input, but it stores the user-provided schemes iterable as-is. When a caller supplies uppercase or mixed-case schemes (e.g. [\"A\"]), validation always fails: the parsed scheme becomes \"a\", which isn\u2019t found in [\"A\"], and the validator raises ValidationError: \"Not a valid URL.\".\n\n```python\nfrom marshmallow.validate import URL\nfrom marshmallow import ValidationError\n\nvalidator = URL(schemes=[\"A\"])  # custom scheme in uppercase\n\nvalidator(\"A://example.com\")\n```\n\n```\nTraceback (most recent call last):\n  File \"/data/src/test.py\", line 6, in <module>\n    validator(\"A://example.com\")\n  File \"/home/hdd/miniconda3/envs/py312/lib/python3.12/site-packages/marshmallow/validate.py\", line 209, in __call__\n    raise ValidationError(message)\nmarshmallow.exceptions.ValidationError: Not a valid URL.\n```\n\n> Note: This issue was identified by an automated testing tool for academic research and manually verified. If you have any concerns about this type of reporting, please let me know, and I will adjust my workflow accordingly.",
+  "setup_cmds": [
+    "pip install -e .[tests]",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_validate.py::test_url_custom_scheme_case_insensitive"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "source_url": "https://github.com/marshmallow-code/marshmallow/pull/2874"
+}

@@ -1,0 +1,1 @@
+no fail_to_pass test (gold patch does not flip any new test)

@@ -1,0 +1,19 @@
+diff --git a/tests/test_validate.py b/tests/test_validate.py
+index d878b118..e5cb33a3 100644
+--- a/tests/test_validate.py
++++ b/tests/test_validate.py
+@@ -224,6 +224,14 @@ def test_url_custom_scheme_case_insensitive():
+         "file:///tmp/test%20file.txt",
+         "file:///",
+         "file://localhost/",
++        "FILE:///tmp/tmp1234",
++        "FILE://localhost/tmp/tmp1234",
++        "FILE:///C:/Users/test/file.txt",
++        "FILE://localhost/C:/Program%20Files/file.exe",
++        "FILE:///home/user/documents/test.pdf",
++        "FILE:///tmp/test%20file.txt",
++        "FILE:///",
++        "FILE://localhost/",
+     ),
+ )
+ def test_url_accepts_valid_file_urls(valid_url):

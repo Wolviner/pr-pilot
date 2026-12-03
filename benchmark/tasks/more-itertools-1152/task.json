@@ -1,0 +1,24 @@
+{
+  "task_id": "more-itertools-1152",
+  "repo": "more-itertools/more-itertools",
+  "base_commit": "247e15b3a489d5805375c95dfa79486c9bd0eb1b",
+  "issue_number": 1152,
+  "issue_title": "Minor bug in numeric_range()",
+  "issue_body": "The code for `__reversed__` needs a special case for empty ranges.\n\nAn empty regular range, `list(reversed(range(0)))`, returns an empty list.  In contrast, an empty numeric range, `list(reversed(numeric_range(0)))` raises an `IndexError`.",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_more.py::NumericRangeTests::test_empty_reversed"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "source_url": "https://github.com/more-itertools/more-itertools/pull/1153"
+}
