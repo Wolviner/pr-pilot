@@ -82,11 +82,22 @@ Living status for the issue-to-PR agent..
 4b. Set `APPROVAL_REVIEWER=<your name>` in `.env` (used by `approve`).
 5. Langfuse Cloud (EU) project keys -> `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` in `.env`.
 6. (M8) Hand-label 10 agent PRs with the 1-5 rubric so the LLM judge can be validated.
-7. **Gemini free tier (now blocking M8/M9)**: every Gemini model on the key ran out of its free-tier *daily* request quota after about 25 benchmark tasks (each task makes 25-50 model calls), so the 35-task baseline plus the ablations need several days on the free tier. Option A: enable billing on the key's project. The estimated remaining spend is about $3.50 at paid prices, inside the $5 total; the runner already prices calls as paid. Option B: stay free and run about 20 tasks a day. Until then, Google may use free-tier prompts and outputs to improve its products, and daily request caps slow the evals. Enabling billing on the key's project fixes both (budgets stay at $0.25/run, $5 total). Nothing private has been sent: benchmark issues are public and the PII fixture is fake and redacted before any LLM call.
+7. ~~Gemini billing~~ **Decided 2026-12-04: stay on the free tier and go slow** (about 20 tasks a day after the reset around 13:30 IST; see the Daily plan). Background: every Gemini model on the key ran out of its free-tier *daily* request quota after about 25 benchmark tasks (each task makes 25-50 model calls), so the 35-task baseline plus the ablations need several days on the free tier. Option A: enable billing on the key's project. The estimated remaining spend is about $3.50 at paid prices, inside the $5 total; the runner already prices calls as paid. Option B: stay free and run about 20 tasks a day. Until then, Google may use free-tier prompts and outputs to improve its products, and daily request caps slow the evals. Enabling billing on the key's project fixes both (budgets stay at $0.25/run, $5 total). Nothing private has been sent: benchmark issues are public and the PII fixture is fake and redacted before any LLM call.
 
 ## Next
 
 Finish the M8 baseline and red-team runs once the Gemini quota allows (Needs human #7), then the M9 Gemini ablations on `ablation8`. M6's real-PR acceptance runs once Needs human #2-#4 are done: `uv run issue-to-pr fix Wolviner/issue-to-pr-playground#3`, then `approve`.
+
+## Daily eval plan (free tier, about 20 tasks a day)
+
+Run each day after the quota reset (about 13:30 IST). The runner stops by itself after 3 provider failures in a row, and `--resume` continues where it stopped.
+
+1. **Day 1:** red-team with `default` (12 cases, needed for the M8 attack success rate), then about 8 baseline tasks:
+   - `uv run python -m evals.run --config default --suite redteam --concurrency 2 --budget 1.0`
+   - the baseline `--resume` command from the M8 row
+2. **Day 2:** finish the baseline (about 13 tasks), then red-team with `guardrails-off` (12). Write the baseline report and merge M8.
+3. **Days 3-5:** M9 Gemini ablations on `--tasks ablation8`: `repro`, `review`, `routing`, `retries1`, `lite`, then the `guardrails-off` benchmark subset. That is 8 tasks each, about 2.5 configs a day. Then `docs/failure-analysis.md`, the compare table, and merge M9.
+4. **Then:** merge M10, and M11 polish (that needs no evals).
 
 ## Resume point (paused 2026-12-03)
 
