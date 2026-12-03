@@ -105,6 +105,9 @@ class RunConfig(BaseModel):
     max_retries: int = 2  # provider retries with backoff on 429/503
     call_timeout_s: float = 90.0  # hard cap per model call, provider retries included
     max_cost_usd: float | None = None  # overrides policy.limits.max_cost_usd when set
+    # Client-side request rate per model (shared by all runs in a process), e.g. for free-tier
+    # API quotas. Calls wait for a slot instead of failing with 429.
+    requests_per_minute: float | None = None
 
     @field_validator("models")
     @classmethod

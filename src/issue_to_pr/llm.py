@@ -20,6 +20,7 @@ from typing import Any, TypeVar, cast
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel
 
@@ -35,6 +36,19 @@ class CapabilityError(Exception):
 
 def _provider(model: str) -> str:
     return model.split(":", 1)[0]
+
+
+_RATE_LIMITERS: dict[tuple[str, float], InMemoryRateLimiter] = {}
+
+
+def shared_rate_limiter(model_id: str, rpm: float) -> InMemoryRateLimiter:
+    """One limiter per model and rate for the whole process (API quotas are per project)."""
+    key = (model_id, rpm)
+    if key not in _RATE_LIMITERS:
+        _RATE_LIMITERS[key] = InMemoryRateLimiter(
+            requests_per_second=rpm / 60.0, check_every_n_seconds=0.1, max_bucket_size=1
+        )
+    return _RATE_LIMITERS[key]
 
 
 @dataclass
@@ -65,6 +79,8 @@ class LLMRouter:
             "max_tokens": self.max_output_tokens,
             "max_retries": self.cfg.max_retries,
         }
+        if self.cfg.requests_per_minute:
+            kwargs["rate_limiter"] = shared_rate_limiter(model_id, self.cfg.requests_per_minute)
         if provider == "google_genai":
             key = self.settings.gemini_api_key or self.settings.google_api_key
             if key is None:

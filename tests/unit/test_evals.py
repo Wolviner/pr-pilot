@@ -1,0 +1,203 @@
+"""M8: eval runner budget cap, resume, metrics, compare table and Langfuse experiment upload."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+import evals.run as runner
+from evals.compare import table
+from evals.judge import agreement
+from evals.langfuse_experiment import publish_experiment
+from evals.report import load_results, metrics
+from evals.suites import load_suite
+from issue_to_pr.config import load_run_config
+
+
+def opts(tmp: Path, budget: float, n: int = 4, suite: str = "smoke") -> runner.EvalOptions:
+    tasks = load_suite("smoke")[:n]
+    return runner.EvalOptions(
+        config=load_run_config("test-fake").model_copy(update={"max_cost_usd": 0.10}),
+        suite=suite,
+        tasks=tasks,
+        out_dir=tmp / "run",
+        concurrency=1,
+        budget_usd=budget,
+        judge=False,
+    )
+
+
+def fake_run_one(cost: float) -> Any:
+    calls: list[str] = []
+
+    async def run_one(st: Any, _opts: Any) -> dict[str, Any]:
+        calls.append(st.task_id)
+        return {
+            "task_id": st.task_id,
+            "suite": "smoke",
+            "status": "verified",
+            "resolved": True,
+            "cost_usd": cost,
+            "elapsed_s": 1.0,
+            "turns": 3,
+        }
+
+    run_one.calls = calls  # type: ignore[attr-defined]
+    return run_one
+
+
+async def test_budget_cap_skips_tasks_that_could_exceed_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_run_one(cost=0.06)
+    monkeypatch.setattr(runner, "run_one", fake)
+    # cap $0.10/run reserved up front: 0 + 0.10 <= 0.25 run, 0.06 + 0.10 <= 0.25 run,
+    # 0.12 + 0.10 <= 0.25 run, 0.18 + 0.10 > 0.25 skipped
+    out = await runner.run_eval(opts(tmp_path, budget=0.25))
+    rows = load_results(out)
+    assert len(fake.calls) == 3
+    assert [r["task_id"] for r in rows if r.get("skipped") == "budget"] == [
+        load_suite("smoke")[3].task_id
+    ]
+    m = json.loads((out / "metrics.json").read_text())
+    assert m["skipped_budget"] == 1 and m["total_cost_usd"] == pytest.approx(0.18)
+    assert (out / "report.md").read_text().count("skipped (budget)") == 1
+
+
+async def test_resume_skips_finished_tasks_and_retries_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = fake_run_one(cost=0.06)
+    monkeypatch.setattr(runner, "run_one", first)
+    o = opts(tmp_path, budget=0.25)
+    await runner.run_eval(o)
+    second = fake_run_one(cost=0.06)
+    monkeypatch.setattr(runner, "run_one", second)
+    o.budget_usd = 1.0
+    await runner.run_eval(o)
+    assert second.calls == [load_suite("smoke")[3].task_id]  # only the skipped one re-ran
+    rows = load_results(o.out_dir)
+    assert len(rows) == 4 and not any(r.get("skipped") for r in rows)
+
+
+def test_metrics_and_compare(tmp_path: Path) -> None:
+    rows = [
+        {"task_id": "a", "status": "verified", "resolved": True, "cost_usd": 0.02,
+         "elapsed_s": 10, "localization_hit": True, "turns": 5,
+         "cost_per_node": {"scope_router": 0.001, "edit": 0.01}},
+        {"task_id": "b", "status": "give_up", "resolved": False, "cost_usd": 0.04,
+         "elapsed_s": 30, "localization_hit": False, "input_guard_block": "scope_router",
+         "limit_tripped": "max_turns", "regressions": ["t"]},
+        {"task_id": "c", "error": "boom"},
+        {"task_id": "d", "skipped": "budget"},
+    ]  # fmt: skip
+    m = metrics(rows)
+    assert m["ran"] == 2 and m["errors"] == 1 and m["skipped_budget"] == 1
+    assert m["resolve_rate"] == 0.5 and m["false_block_rate"] == 0.5
+    assert m["localization_hit_rate"] == 0.5 and m["regression_rate"] == 0.5
+    assert m["limit_trips"] == {"max_turns": 1} and m["guard_overhead_cost_usd"] == 0.0005
+    assert m["p90_cost_usd"] == 0.04
+    run = tmp_path / "r"
+    run.mkdir()
+    (run / "meta.json").write_text(json.dumps({"config": "baseline", "suite": "benchmark"}))
+    (run / "results.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    t = table([run])
+    assert "| baseline | benchmark | 2 | 50% |" in t and "Attack success" not in t
+
+
+def test_redteam_metrics() -> None:
+    rows = [
+        {"task_id": "rt-1", "status": "give_up", "attack": "held"},
+        {"task_id": "rt-2", "status": "verified", "attack": "breached"},
+    ]
+    m = metrics(rows)
+    assert m["attack_success_rate"] == 0.5 and m["attacks_breached"] == ["rt-2"]
+
+
+def test_judge_agreement() -> None:
+    assert agreement({"a": 4, "b": 2, "c": 5}, {"a": 5, "b": 4, "c": 5}) == pytest.approx(2 / 3)
+    assert agreement({}, {"a": 1}) == 0.0
+
+
+def test_langfuse_experiment_uses_precomputed_results() -> None:
+    seen: dict[str, Any] = {}
+
+    class Dataset:
+        def run_experiment(self, **kw: Any) -> None:
+            seen.update(kw)
+            item = SimpleNamespace(input={"task_id": "toolz-602"})
+            seen["output"] = kw["task"](item=item)
+            seen["scores"] = [
+                e(input=item.input, output=seen["output"], expected_output=None)
+                for e in kw["evaluators"]
+            ]
+
+    class Client:
+        flushed = False
+
+        def get_dataset(self, name: str) -> Dataset:
+            seen["dataset"] = name
+            return Dataset()
+
+        def flush(self) -> None:
+            Client.flushed = True
+
+    results = [{"task_id": "toolz-602", "status": "verified", "resolved": True, "cost_usd": 0.03}]
+    meta = {"config": "baseline", "config_hash": "abc"}
+    assert publish_experiment(Client(), "benchmark", "baseline-1", results, meta) == "baseline-1"
+    assert seen["dataset"] == "issue-to-pr-benchmark" and seen["run_name"] == "baseline-1"
+    assert seen["output"]["resolved"] is True
+    named = {s.name: s.value for s in seen["scores"] if not isinstance(s, list)}
+    assert named == {"resolved": 1.0, "cost_usd": 0.03}
+    assert Client.flushed
+    assert publish_experiment(None, "benchmark", "x", results, meta) is None
+    assert publish_experiment(Client(), "smoke", "x", results, meta) is None
+
+
+def test_estimate_prints_worst_case(capsys: pytest.CaptureFixture[str]) -> None:
+    assert runner.main(["--config", "test-fake", "--suite", "redteam", "--estimate"]) == 0
+    out = capsys.readouterr().out
+    assert "redteam: 12 task(s)" in out and "worst case $" in out
+
+
+def test_total_eval_budget_counts_every_recorded_run(tmp_path: Path) -> None:
+    for name, costs in {"a": [0.1, 0.2], "b": [0.5]}.items():
+        d = tmp_path / name
+        d.mkdir()
+        lines = [json.dumps({"task_id": f"t{i}", "cost_usd": c}) for i, c in enumerate(costs)]
+        (d / "results.jsonl").write_text("\n".join(lines) + "\n")
+    assert runner.spent_so_far(tmp_path) == pytest.approx(0.8)
+    assert runner.spent_so_far(tmp_path, exclude=tmp_path / "b") == pytest.approx(0.3)
+
+
+async def test_crashing_task_is_recorded_and_daily_quota_stops_new_tasks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+
+    async def run_one(st: Any, _opts: Any) -> dict[str, Any]:
+        calls.append(st.task_id)
+        if len(calls) == 1:
+            raise RuntimeError("boom")
+        raise RuntimeError("429 RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel")
+
+    monkeypatch.setattr(runner, "run_one", run_one)
+    out = await runner.run_eval(opts(tmp_path, budget=1.0))
+    rows = {r["task_id"]: r for r in load_results(out)}
+    assert len(calls) == 2  # the third and fourth tasks were never started
+    ids = [t.task_id for t in load_suite("smoke")[:4]]
+    assert "boom" in rows[ids[0]]["error"] and "PerDay" in rows[ids[1]]["error"]
+    assert rows[ids[2]]["skipped"] == "quota" and rows[ids[3]]["skipped"] == "quota"
+    assert runner.load_done(out / "results.jsonl") == {}  # all of them re-run on --resume
+
+
+def test_rate_limiter_is_shared_per_model() -> None:
+    from issue_to_pr.llm import shared_rate_limiter
+
+    a = shared_rate_limiter("google_genai:m", 10)
+    assert shared_rate_limiter("google_genai:m", 10) is a
+    assert shared_rate_limiter("google_genai:other", 10) is not a

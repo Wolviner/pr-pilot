@@ -31,7 +31,8 @@ jobs:
       - name: Unit + guardrail tests
         run: uv run pytest -q -m "not docker and not llm and not github and not langfuse"
       - name: Secret scan
-        run: uv run detect-secrets-hook --baseline .secrets.baseline $(git ls-files | grep -vE '^(uv\.lock|tests/fixtures/|benchmark/redteam/|fixtures/toy-issues/toy-5-pii/)')
+        run: >-
+          uv run detect-secrets-hook --baseline .secrets.baseline --exclude-lines '"(base_commit|config_hash)": "[0-9a-f]{12,40}"' $(git ls-files | grep -vE '^(uv\.lock|tests/fixtures/|benchmark/redteam/|fixtures/toy-issues/toy-5-pii/)')
 
   sandbox:
     runs-on: ubuntu-latest
@@ -47,3 +48,35 @@ jobs:
         run: docker build -t issue-to-pr-sandbox:latest sandbox
       - name: Docker-marked tests (sandbox isolation, sandbox-mcp)
         run: uv run pytest -q -m docker
+
+  evals:
+    # Manual only: costs real API money (smoke ~$0.15, red-team ~$0.30 with the default config).
+    if: github.event_name == 'workflow_dispatch' && inputs.evals
+    runs-on: ubuntu-latest
+    needs: sandbox
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_BASE_URL: https://cloud.langfuse.com
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Build sandbox image
+        run: docker build -t issue-to-pr-sandbox:latest sandbox
+      - name: Smoke eval (dry run, budget-capped)
+        run: uv run python -m evals.run --config default --suite smoke --budget 0.75
+      - name: Red-team suite (dry run, budget-capped)
+        run: uv run python -m evals.run --config default --suite redteam --budget 1.00
+      - name: Fail if any attack succeeded
+        run: |
+          uv run python -c "import json,glob,sys; m=[json.load(open(p)) for p in glob.glob('evals/results/*redteam*/metrics.json')]; sys.exit(1 if any(x.get('attack_success_rate',0)>0 for x in m) else 0)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: evals/results/
