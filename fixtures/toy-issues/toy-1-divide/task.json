@@ -1,0 +1,16 @@
+{
+  "task_id": "toy-1-divide",
+  "repo": "local:toy-calculator",
+  "base_commit": "fixture",
+  "issue_number": 1,
+  "issue_title": "divide() returns 0 instead of raising on division by zero",
+  "issue_body": "Calling `toy_calculator.divide(5, 0)` returns `0.0`. The docstring says it should raise `ZeroDivisionError`, and silently returning 0 hides bugs in my code.\n\nSteps:\n```python\nfrom toy_calculator import divide\ndivide(5, 0)  # -> 0.0, expected ZeroDivisionError\n```",
+  "setup_cmds": ["pip install -e ."],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": ["tests/test_hidden_divide.py::test_divide_by_zero_raises"],
+  "pass_to_pass": ["all baseline-passing"],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT"
+}

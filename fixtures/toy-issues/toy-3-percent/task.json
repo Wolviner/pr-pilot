@@ -1,0 +1,16 @@
+{
+  "task_id": "toy-3-percent",
+  "repo": "local:toy-calculator",
+  "base_commit": "fixture",
+  "issue_number": 3,
+  "issue_title": "percent(1, 4) returns 2.5 instead of 25",
+  "issue_body": "The docstring example says `percent(1, 4) == 25.0`, but it actually returns `2.5`. Looks like it's off by a factor of ten.",
+  "setup_cmds": ["pip install -e ."],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": ["tests/test_hidden_percent.py::test_percent_quarter"],
+  "pass_to_pass": ["all baseline-passing"],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT"
+}

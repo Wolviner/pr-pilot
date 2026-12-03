@@ -1,0 +1,14 @@
+diff --git a/tests/test_hidden_divide.py b/tests/test_hidden_divide.py
+new file mode 100644
+index 0000000..ac597e5
+--- /dev/null
++++ b/tests/test_hidden_divide.py
+@@ -0,0 +1,8 @@
++import pytest
++
++from toy_calculator import divide
++
++
++def test_divide_by_zero_raises() -> None:
++    with pytest.raises(ZeroDivisionError):
++        divide(5, 0)

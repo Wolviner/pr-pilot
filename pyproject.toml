@@ -31,8 +31,8 @@ dependencies = [
 issue-to-pr = "issue_to_pr.cli:app"
 
 [build-system]
-requires = ["uv_build>=0.11.19,<0.12.0"]
-build-backend = "uv_build"
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
@@ -45,9 +45,6 @@ dev = [
     "types-pyyaml==6.0.12.20261122",
 ]
 
-[tool.uv.build-backend]
-module-name = "issue_to_pr"
-
 [tool.ruff]
 line-length = 100
 target-version = "py312"
@@ -59,6 +56,8 @@ ignore = ["S101", "S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "T20"]
+# /tmp paths here are inside the sandbox container (tmpfs), not on the host.
+"mcp_servers/sandbox_mcp/docker_backend.py" = ["S108"]
 "scripts/**" = ["T20"]
 "benchmark/**" = ["T20", "S"]
 "evals/**" = ["T20"]
@@ -86,3 +85,6 @@ markers = [
   "langfuse: needs Langfuse keys",
 ]
 addopts = "-ra"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/issue_to_pr", "mcp_servers"]

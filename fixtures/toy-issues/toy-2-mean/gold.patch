@@ -1,0 +1,13 @@
+diff --git a/toy_calculator/ops.py b/toy_calculator/ops.py
+index ae06c63..6f21ac2 100644
+--- a/toy_calculator/ops.py
++++ b/toy_calculator/ops.py
+@@ -27,7 +27,7 @@ def mean(values: list[float]) -> float:
+     """Return the arithmetic mean of a non-empty list."""
+     if not values:
+         raise ValueError("mean() of empty list")
+-    return sum(values) / (len(values) - 1) if len(values) > 2 else sum(values) / len(values)
++    return sum(values) / len(values)
+ 
+ 
+ def percent(part: float, whole: float) -> float:
