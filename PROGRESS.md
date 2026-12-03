@@ -10,7 +10,7 @@ Living status for the issue-to-PR agent..
 | M1 Sandbox + sandbox-mcp | done | `m1-sandbox` | Hardened image + Docker backend, FastMCP server (14 tools, 2 resources, 1 prompt), server-side policy, isolation tests, MCP Inspector CLI verified, threat model draft |
 | M2 GitHub MCP client | done (live check pending PAT) | `m2-github-mcp` | Read-only + write GitHub MCP instances (v2.3.0, Docker stdio), adapters-loaded per-node tool sets, write wrapper, `fetch-issue`. Read-only mode verified against the real image; live `fetch-issue` waits for the PAT (Needs human #3) |
 | M3 Minimal agent | done (Langfuse trace check pending keys) | `m3-minimal-agent` | LangGraph agent intake -> setup -> localize -> reproduce -> plan -> edit -> verify -> cleanup/give-up; LLM router (capability check, per-call cost check, fallbacks); limits + loop breaker; redaction; trajectory JSONL; hidden-test grading. Live Gemini dry run: **4/4 toy bugs resolved**, $0.066 total |
-| M4 Full graph | | | |
+| M4 Full graph | done | `m4-full-graph` | self_review (bounded revise loop), policy_gate + 7-section approval payload, `interrupt()` approval with code-side validation (expiry, T1 ticks, diff hash re-check), SQLite checkpointer with a type allowlist, `run --approval` / `runs` / `approve`. Live Gemini run paused, process exited, approved from a new process (limits restored, wait excluded) |
 | M5 Guardrail layer | | | |
 | M6 Live PRs | | | |
 | M7 Benchmark + red-team | | | |
@@ -51,6 +51,10 @@ Living status for the issue-to-PR agent..
 - 2026-12-03 **Provider overload handling**: per-model fallback chain (3.8-flash -> 3.6-flash -> 3.5-flash-lite), 90 s hard timeout per call, sticky failover for the rest of the run. Failed calls are not turns but have their own cap (`max_failed_llm_calls`) and timed-out calls are charged their worst case (fail closed). Every attempt passes the pre-call limit check.
 - 2026-12-03 **`remove_new_file` is a system tool** (needs the server token): only code, not the LLM, can discard a rejected reproduction test, and only for untracked files.
 - 2026-12-03 **Grading drops agent edits to existing test files** and new files that clash with hidden tests, then requires all fail-to-pass tests to pass with no pass-to-pass regressions.
+- 2026-12-03 **Checkpoint deserialization is allowlisted** (`JsonPlusSerializer(allowed_msgpack_modules=[...])`): write access to the checkpoint DB must not mean code execution.
+- 2026-12-03 **Approval decisions are validated in the graph node, not only in the CLI/UI**: expired approvals, missing T1 ticks or malformed decisions re-interrupt with the reason (3 tries, then give up); `open_pr` re-checks the workspace diff hash against the approved payload.
+- 2026-12-03 **Paused runs keep their container**; orphan cleanup skips workspaces of runs awaiting approval. Waiting time is excluded from the wall-clock limit on resume (`LimitTracker.exclude_pause`).
+- 2026-12-03 **Eval runs skip the approval gate unless `--approval` is passed**; on approval an eval run is a dry run (nothing published). Live publishing arrives in M6.
 
 ## Needs human
 
@@ -63,4 +67,4 @@ Living status for the issue-to-PR agent..
 
 ## Next
 
-M4: full graph - verify retry loop with circuit breaker, self-review, SQLite checkpointer, `interrupt()` approval (`issue-to-pr approve <run_id>`), resume after restart.
+M5: guardrail layer - input guard (normalize hidden content, injection heuristics + classifier, restricted mode), scope router, diff policy + risk tiers, output scanners, static scan, SECURITY.md.

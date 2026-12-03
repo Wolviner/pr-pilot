@@ -199,8 +199,10 @@ async def edit(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any
             + state["last_failure"][-4000:]
             + "\n</untrusted_tool_output>"
         )
+    if state.get("review_feedback"):
+        parts.append(str(state["review_feedback"]))
     if state.get("human_feedback"):
-        parts.append(f"Reviewer feedback to address:\n{state['human_feedback']}")
+        parts.append(f"Human reviewer feedback to address:\n{state['human_feedback']}")
     msgs = await react_loop(
         ctx,
         "edit",
@@ -212,7 +214,11 @@ async def edit(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any
             1, min(10, node_cap(ctx, "edit") - ctx.tracker.usage.turns_per_node.get("edit", 0))
         ),
     )
-    return {"edit_summary": last_text(msgs)[:2000], "human_feedback": None}
+    return {
+        "edit_summary": last_text(msgs)[:2000],
+        "human_feedback": None,
+        "review_feedback": None,
+    }
 
 
 @guarded("verify")

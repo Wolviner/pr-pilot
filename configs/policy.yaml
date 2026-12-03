@@ -122,6 +122,7 @@ limits:
     self_review: 3
     output_scan: 3
   max_tool_calls: 60
+  max_review_rounds: 2  # self-review 'revise' loops back to edit at most this often
   max_failed_llm_calls: 10  # provider overload/timeouts per run (each also cost-charged if billable)
   max_output_tokens: 4096
   max_input_tokens: 60000
