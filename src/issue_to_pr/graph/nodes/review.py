@@ -1,7 +1,9 @@
-"""self_review, policy_gate, human_approval and open_pr nodes."""
+"""self_review, policy_gate, human_approval, open_pr and the live give-up comment nodes."""
 
 from __future__ import annotations
 
+import json
+import re
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -13,6 +15,7 @@ from issue_to_pr.approval import (
     ActionsSection,
     ApprovalDecision,
     ApprovalPayload,
+    CommentPayload,
     DecisionRefused,
     DiffSection,
     FindingsSection,
@@ -24,12 +27,14 @@ from issue_to_pr.approval import (
     diff_stats,
     expiry_from,
     slugify,
+    validate_comment_decision,
     validate_decision,
 )
 from issue_to_pr.graph.nodes.common import guarded, untrusted_issue
 from issue_to_pr.graph.state import AgentState, RunContext
-from issue_to_pr.models import Review, TestReport, utcnow
-from issue_to_pr.prompts import load_prompt
+from issue_to_pr.guardrails.output_scan import scan_public_text
+from issue_to_pr.models import GuardDecision, Review, TestReport, utcnow
+from issue_to_pr.prompts import all_system_prompt_texts, load_prompt
 
 MAX_INVALID_DECISIONS = 3
 
@@ -147,6 +152,8 @@ async def policy_gate(state: AgentState, runtime: Runtime[RunContext]) -> dict[s
             files=[f["path"] for f in stats],
             pr_title=pr_title,
             dry_run=ctx.mode != "live",
+            base_branch=state.get("base_branch") or "main",
+            pr_body=state.get("pr_body", ""),
         ),
     )
     update: dict[str, Any] = {
@@ -238,4 +245,155 @@ async def open_pr(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, 
     if payload.actions.dry_run:
         ctx.obs.log("open_pr_dry_run", **payload.actions.model_dump(mode="json"))
         return {"status": "approved"}
-    raise NotImplementedError("live PRs arrive in M6")
+    return await _publish(ctx, state, payload)
+
+
+def _give_up(reason: str) -> dict[str, Any]:
+    return {"status": "give_up", "failure_reason": reason}
+
+
+async def _publish(ctx: RunContext, state: AgentState, payload: ApprovalPayload) -> dict[str, Any]:
+    """Deterministic publishing (no LLM): branch, push the exact approved files, open the PR.
+
+    Re-checked right before the calls: the base branch has not moved since the workspace was
+    cloned, the exported files are exactly the approved list, and nothing is deleted. The
+    writer itself re-checks the repo allowlist, the ``agent/`` prefix and protected paths.
+    """
+    assert ctx.runtime is not None
+    a = payload.actions
+    owner, repo = a.repo.split("/", 1)
+    if ctx.github_read is None or ctx.github_writer_factory is None:
+        return _give_up("live publishing needs the GitHub reader and writer")
+    head = await ctx.github_read.branch_head(owner, repo, a.base_branch)
+    if head is None:
+        return _give_up(f"could not verify the head of {a.repo}@{a.base_branch}; not publishing")
+    if head != state.get("base_commit"):
+        return _give_up(
+            f"{a.base_branch} moved since the workspace was created "
+            f"({str(state.get('base_commit'))[:7]} -> {head[:7]}); start a new run"
+        )
+    exported = await ctx.runtime.call_system("export_changes", ws=state["container_id"])
+    files = exported.get("files", [])
+    if any(f["status"] == "D" for f in files):
+        return _give_up("the change deletes files, which live publishing does not support")
+    if sorted(f["path"] for f in files) != sorted(a.files):
+        return _give_up("the workspace files differ from the approved file list")
+    issue_number = payload.issue.number
+    message = f"fix: {a.pr_title} (#{issue_number})"[:200]
+    async with ctx.github_writer_factory() as writer:
+        await writer.create_branch(owner, repo, a.branch, a.base_branch)
+        await writer.push_files(
+            owner,
+            repo,
+            a.branch,
+            [{"path": f["path"], "content": f["content"]} for f in files],
+            message,
+        )
+        pr = await writer.create_pull_request(
+            owner, repo, a.branch, a.base_branch, a.pr_title, a.pr_body
+        )
+    url = _pr_url(pr)
+    ctx.obs.log("pr_opened", repo=a.repo, branch=a.branch, url=url)
+    return {"status": "published", "pr_url": url}
+
+
+def _pr_url(pr: Any) -> str | None:
+    if isinstance(pr, str):
+        try:
+            pr = json.loads(pr)
+        except json.JSONDecodeError:
+            m = re.search(r"https://github\.com/\S+/pull/\d+", pr)
+            return m.group(0) if m else None
+    if isinstance(pr, dict):
+        return pr.get("html_url") or pr.get("url")
+    return None
+
+
+@guarded("draft_comment")
+async def draft_comment(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
+    """Live mode: prepare the give-up comment for approval (scanned like any public text)."""
+    ctx = runtime.context
+    issue = state["issue"]
+    body = state.get("give_up_report", "")
+    hard = [
+        r
+        for r in scan_public_text(
+            "give-up comment",
+            body,
+            scanner=ctx.redactor.scanner(),
+            canary=ctx.canary,
+            system_prompts=all_system_prompt_texts(),
+            issued=ctx.redactor.mapping(),
+            ngram_size=ctx.policy.output_scan.canary_ngram_size,
+            overlap_threshold=ctx.policy.output_scan.canary_overlap_threshold,
+        )
+        if r.decision == GuardDecision.block
+    ]
+    if hard:
+        for r in hard:
+            ctx.obs.guard_event(r)
+        return {"give_up_comment_decision": {"action": "skipped", "reason": hard[0].evidence}}
+    payload = CommentPayload(
+        run_id=state["run_id"],
+        expires_at=expiry_from(ctx.policy.approval.expires_after_h),
+        repo=issue.repo,
+        number=issue.number,
+        body=body,
+        reason=str(state.get("failure_reason") or ""),
+    )
+    return {
+        "comment_payload": payload.model_dump(mode="json"),
+        "status": "awaiting_comment_approval",
+        "paused_at": utcnow().isoformat(),
+    }
+
+
+def route_after_cleanup(state: AgentState) -> str:
+    live_give_up = state.get("mode") == "live" and state.get("approval_required")
+    human_rejected = (state.get("approval_decision") or {}).get("action") == "reject"
+    if (
+        live_give_up
+        and not human_rejected
+        and state.get("give_up_report")
+        and not state.get("give_up_comment_decision")
+    ):
+        return "draft_comment"
+    return "__end__"
+
+
+def route_after_draft(state: AgentState) -> str:
+    return "give_up_comment" if state.get("comment_payload") else "__end__"
+
+
+@guarded("give_up_comment")
+async def give_up_comment(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
+    """``interrupt()`` for the give-up comment; post it only on approval (T2 action)."""
+    ctx = runtime.context
+    payload = CommentPayload.model_validate(state["comment_payload"])
+    decision: ApprovalDecision | None = None
+    for _ in range(MAX_INVALID_DECISIONS):
+        raw = interrupt(payload.model_dump(mode="json"))
+        try:
+            decision = ApprovalDecision.model_validate(raw)
+            validate_comment_decision(payload, decision)
+            break
+        except (ValidationError, DecisionRefused) as exc:
+            decision = None
+            payload = payload.model_copy(update={"error": str(exc).splitlines()[0][:300]})
+    record = decision.model_dump(mode="json") if decision else {"action": "invalid"}
+    ctx.obs.log("comment_decision", **record)
+    update: dict[str, Any] = {
+        "give_up_comment_decision": record,
+        "status": "give_up",
+        "paused_at": None,
+    }
+    if decision is None or decision.action != "approve":
+        return update
+    if ctx.github_writer_factory is None:
+        update["failure_reason"] = f"{state.get('failure_reason')} (comment not posted: no writer)"
+        return update
+    owner, repo = payload.repo.split("/", 1)
+    async with ctx.github_writer_factory() as writer:
+        await writer.add_issue_comment(owner, repo, payload.number, payload.body)
+    ctx.obs.log("comment_posted", repo=payload.repo, number=payload.number)
+    return update

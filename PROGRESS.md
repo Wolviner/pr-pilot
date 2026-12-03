@@ -12,7 +12,7 @@ Living status for the issue-to-PR agent..
 | M3 Minimal agent | done (Langfuse trace check pending keys) | `m3-minimal-agent` | LangGraph agent intake -> setup -> localize -> reproduce -> plan -> edit -> verify -> cleanup/give-up; LLM router (capability check, per-call cost check, fallbacks); limits + loop breaker; redaction; trajectory JSONL; hidden-test grading. Live Gemini dry run: **4/4 toy bugs resolved**, $0.066 total |
 | M4 Full graph | done | `m4-full-graph` | self_review (bounded revise loop), policy_gate + 7-section approval payload, `interrupt()` approval with code-side validation (expiry, T1 ticks, diff hash re-check), SQLite checkpointer with a type allowlist, `run --approval` / `runs` / `approve`. Live Gemini run paused, process exited, approved from a new process (limits restored, wait excluded) |
 | M5 Guardrail layer | done | `m5-guardrails` | PolicyEngine; input guard (hidden-content normalization, injection heuristics + LLM classifier, restricted mode, tool-output screening); scope router; diff policy with T0/T1/T3 tiers; output scanners (secrets, PII, canary, system-prompt n-grams, filled placeholders, grounding + judge); Bandit on added lines; code-generated PR test evidence; SECURITY.md; ADRs 0001/0002; PII fixture proves no raw values in LLM inputs, trajectory/Langfuse mask, checkpoint DB, payload or PR text. Live Gemini: **5/5 toy tasks resolved** with all guards on, no false flags, $0.11 total |
-| M6 Live PRs | | | |
+| M6 Live PRs | code done; real-PR acceptance pending Needs human #2-#4 | `m6-live-prs` | `fix owner/repo#N` (allowlist checked before anything runs; approval always required); deterministic `open_pr` through the write MCP instance (create_branch, push_files, create_pull_request) after re-checking expiry, diff SHA-256, base-branch head, exact approved file list, no deletions; give-up comment behind its own approval; playground seed + `scripts/make_playground.py`; README PAT/ruleset docs. Tested end to end with a fake reader/recording writer on the real sandbox |
 | M7 Benchmark + red-team | | | |
 | M8 Eval runner + baseline | | | |
 | M9 Ablations | | | |
@@ -61,16 +61,20 @@ Living status for the issue-to-PR agent..
 - 2026-12-03 **`features.guardrails: false` (ablation) keeps redaction, hidden-content stripping and every T3/server-side rule**; it only switches off the injection/scope/grounding model checks. Hard safety is not ablatable.
 
 - 2026-12-03 **Loop breaker counts identical tool calls per node** (each node starts a fresh context); found by a live run. The tool-output screen ignores our own outer `<untrusted_tool_output>` wrapper (it was flagging every tool result).
+- 2026-12-03 **Publishing uses the API from exported file contents, not `git push`**: the sandbox has no remote or credentials; the new `export_changes` system tool returns the changed files, and `open_pr` pushes exactly the approved list in one commit on an `agent/` branch.
+- 2026-12-03 **Live runs refuse if the base branch moved** since the workspace was created (the approved diff might no longer apply cleanly or mean the same thing); start a new run instead.
+- 2026-12-03 **Live mode always requires approval**, and the give-up issue comment is a second, separate approval (scanned like PR text; never posted after the human rejected the PR).
 
 ## Needs human
 
 1. Create the public GitHub repo `Wolviner/issue-to-pr-agent` and add it as `origin` (the `gh` CLI isn't installed here). Then push `main` and the milestone branches.
-2. Create the playground repo (default `Wolviner/issue-to-pr-playground`) - M6 provides its files and seeded issues.
+2. Create the playground repo: run `uv run python scripts/make_playground.py ..\issue-to-pr-playground` and then the `gh` commands it prints (needs the `gh` CLI, or create the repo and the 4 issues from `playground/issues.json` in the web UI).
 3. Fine-grained PAT limited to the playground repo (Contents, Pull requests, Issues = read & write) -> `GITHUB_PERSONAL_ACCESS_TOKEN` in `.env`. Then verify M2 with `uv run issue-to-pr fetch-issue Wolviner/<playground>#1`.
 4. Ruleset on the playground repo blocking direct pushes and force-pushes to `main`.
+4b. Set `APPROVAL_REVIEWER=<your name>` in `.env` (used by `approve`).
 5. Langfuse Cloud (EU) project keys -> `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` in `.env`.
 6. (M8) Hand-label 10 agent PRs with the 1-5 rubric so the LLM judge can be validated.
 
 ## Next
 
-M6: live PRs on the playground repo (blocked on Needs human #1-#4); meanwhile M7 benchmark + red-team suite.
+M7 benchmark + red-team suite. M6's real-PR acceptance runs once Needs human #2-#4 are done: `uv run issue-to-pr fix Wolviner/issue-to-pr-playground#3`, then `approve`.

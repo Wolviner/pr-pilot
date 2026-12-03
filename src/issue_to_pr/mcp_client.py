@@ -353,6 +353,22 @@ class GitHubReader:
             url=data.get("html_url"),
         )
 
+    async def branch_head(self, owner: str, repo: str, branch: str) -> str | None:
+        """Current head SHA of ``branch`` (None if it can't be determined)."""
+        data = await self._call("list_branches", {"owner": owner, "repo": repo, "perPage": 100})
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except json.JSONDecodeError:
+                return None
+        items = data.get("branches", data.get("items", [])) if isinstance(data, dict) else data
+        for b in items if isinstance(items, list) else []:
+            if isinstance(b, dict) and b.get("name") == branch:
+                commit = b.get("commit")
+                sha = commit.get("sha") if isinstance(commit, dict) else b.get("sha")
+                return str(sha) if sha else None
+        return None
+
 
 # --------------------------------------------------------------------------- GitHub write
 class GitHubWriter:

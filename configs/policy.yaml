@@ -149,7 +149,7 @@ tool_classes:
   read: [list_dir, read_file, search_code, find_symbol, git_diff, changed_files]
   write: [write_file, replace_in_file, apply_patch]
   exec: [run_tests, run_command]
-  system: [create_workspace, destroy_workspace, run_static_scan, remove_new_file]
+  system: [create_workspace, destroy_workspace, run_static_scan, remove_new_file, export_changes]
 
 github:
   branch_prefix: "agent/"

@@ -23,7 +23,14 @@ from issue_to_pr.models import Issue, Task
 from issue_to_pr.observability import Observability
 
 Status = Literal[
-    "running", "verified", "awaiting_approval", "approved", "published", "give_up", "rejected"
+    "running",
+    "verified",
+    "awaiting_approval",
+    "awaiting_comment_approval",
+    "approved",
+    "published",
+    "give_up",
+    "rejected",
 ]
 
 
@@ -85,6 +92,7 @@ class AgentState(TypedDict, total=False):
     pr_body: str
     give_up_report: str
     give_up_comment_decision: dict[str, Any] | None
+    comment_payload: dict[str, Any] | None
     usage: dict[str, Any]
     limits_snapshot: dict[str, Any]
     limit_tripped: str | None
