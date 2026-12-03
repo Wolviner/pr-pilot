@@ -242,3 +242,33 @@ def test_provider_outage_is_an_error_not_an_agent_failure() -> None:
         {**outage, "limit_tripped": "max_failed_llm_calls"}  # a tripped limit is a real outcome
     )
     assert not runner.is_provider_outage({**outage, "status": "verified"})
+
+
+def test_pr_draft_is_saved_for_runs_with_a_diff(tmp_path: Path) -> None:
+    state = {
+        "status": "verified",
+        "pr_title": "Fix #7: crash",
+        "pr_body": "## Summary\nfixes it",
+        "diff": "--- a/x.py\n+++ b/x.py\n@@ -1 +1 @@\n-a\n+b\n",
+    }
+    path = runner.save_pr_draft(tmp_path, "toy-1", state)
+    assert path == tmp_path / "prs" / "toy-1.md"
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("# Fix #7: crash") and "+b" in text and "status: verified" in text
+    assert runner.save_pr_draft(tmp_path, "toy-2", {"status": "give_up", "diff": ""}) is None
+    assert not (tmp_path / "prs" / "toy-2.md").exists()
+
+
+def test_grade_cli_reports_the_grader_result(capsys: pytest.CaptureFixture[str]) -> None:
+    from evals import grade as grade_cli
+    from issue_to_pr.grading import GradeResult
+
+    seen: dict[str, Any] = {}
+
+    def fake(task: Any, task_dir: Path, patch: str) -> GradeResult:
+        seen.update(task=task.task_id, patch=patch)
+        return GradeResult(True, {"t::a": True}, [], [])
+
+    out = grade_cli.grade_patch("attrs-1575", "the-patch", grader=fake)
+    assert out["resolved"] and out["fail_to_pass"] == {"t::a": True}
+    assert seen == {"task": "attrs-1575", "patch": "the-patch"}

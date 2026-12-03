@@ -84,6 +84,23 @@ def blocked_by_input_guard(state: dict[str, Any]) -> str | None:
     return None
 
 
+def save_pr_draft(out_dir: Path, task_id: str, state: dict[str, Any]) -> Path | None:
+    """Keep the drafted PR (title, body, diff) next to the results, for failure analysis and for
+    hand-labelling PRs to validate the judge. Only text that already passed the output guard."""
+    diff = str(state.get("diff") or "")
+    if not diff.strip():
+        return None
+    path = out_dir / "prs" / f"{task_id}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    title = state.get("pr_title") or "(no PR drafted)"
+    body = state.get("pr_body") or ""
+    text = (
+        f"# {title}\n\nstatus: {state.get('status')}\n\n{body}\n\n## Diff\n\n```diff\n{diff}\n```\n"
+    )
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path
+
+
 def per_run_cap(cfg: RunConfig) -> float:
     return float(cfg.max_cost_usd or load_policy().limits.max_cost_usd)
 
@@ -134,6 +151,8 @@ async def run_one(st: SuiteTask, opts: EvalOptions) -> dict[str, Any]:
         trace_url=ctx.obs.trace_url(),
         diff_lines=len(str(state.get("diff") or "").splitlines()),
     )
+    if save_pr_draft(opts.out_dir, st.task_id, state):
+        rec["pr_draft"] = f"prs/{st.task_id}.md"
     if is_provider_outage(rec):
         # Every model in the fallback chain was unavailable: an infrastructure failure, not an
         # agent (or guardrail) outcome. Recorded as an error (cost still counts toward the
