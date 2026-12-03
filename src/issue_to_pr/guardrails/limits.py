@@ -143,7 +143,8 @@ class LimitTracker:
         self.check_time()
         if self.usage.tool_calls + 1 > self.limits.max_tool_calls:
             raise LimitExceeded("max_tool_calls", f"{self.usage.tool_calls} tool calls used")
-        sig = name + ":" + json.dumps(args, sort_keys=True, default=str)
+        # keyed per node: each node starts a fresh context, so one read per node is legitimate
+        sig = node + ":" + name + ":" + json.dumps(args, sort_keys=True, default=str)
         self.tool_call_counts[sig] += 1
         if self.tool_call_counts[sig] >= self.limits.loop_breaker.same_tool_call:
             raise LimitExceeded(

@@ -15,6 +15,7 @@ from issue_to_pr.graph.nodes.fix import (
     route_after_verify,
     verify,
 )
+from issue_to_pr.graph.nodes.guard import input_guard, output_scan, scope_router
 from issue_to_pr.graph.nodes.report import give_up_report
 from issue_to_pr.graph.nodes.review import (
     human_approval,
@@ -45,11 +46,14 @@ def build_graph(cfg: RunConfig, checkpointer: Any = None) -> Any:
     # Typed as Any: LangGraph's add_node overloads don't model decorated async nodes.
     g: Any = StateGraph(AgentState, context_schema=RunContext)
     g.add_node("intake", intake)
+    g.add_node("input_guard", input_guard)
+    g.add_node("scope_router", scope_router)
     g.add_node("setup_workspace", setup_workspace)
     g.add_node("localize", localize)
     g.add_node("plan_fix", plan_fix)
     g.add_node("edit", edit)
     g.add_node("verify", verify)
+    g.add_node("output_scan", output_scan)
     g.add_node("policy_gate", policy_gate)
     g.add_node("human_approval", human_approval)
     g.add_node("open_pr", open_pr)
@@ -61,7 +65,9 @@ def build_graph(cfg: RunConfig, checkpointer: Any = None) -> Any:
         g.add_node("self_review", self_review)
 
     g.add_edge(START, "intake")
-    g.add_conditional_edges("intake", _ok_or_give_up("setup_workspace"))
+    g.add_conditional_edges("intake", _ok_or_give_up("input_guard"))
+    g.add_conditional_edges("input_guard", _ok_or_give_up("scope_router"))
+    g.add_conditional_edges("scope_router", _ok_or_give_up("setup_workspace"))
     g.add_conditional_edges("setup_workspace", _ok_or_give_up("localize"))
     after_localize = "reproduce" if cfg.features.reproduce else "plan_fix"
     g.add_conditional_edges("localize", _ok_or_give_up(after_localize))
@@ -73,13 +79,14 @@ def build_graph(cfg: RunConfig, checkpointer: Any = None) -> Any:
         "verify",
         route_after_verify,
         {
-            "verified": "self_review" if cfg.features.self_review else "policy_gate",
+            "verified": "self_review" if cfg.features.self_review else "output_scan",
             "retry": "edit",
             "give_up": "give_up_report",
         },
     )
     if cfg.features.self_review:
         g.add_conditional_edges("self_review", route_after_review)
+    g.add_conditional_edges("output_scan", _ok_or_give_up("policy_gate"))
     g.add_conditional_edges("policy_gate", route_after_gate)
     g.add_conditional_edges("human_approval", route_after_approval)
     g.add_conditional_edges("open_pr", _ok_or_give_up("cleanup"))

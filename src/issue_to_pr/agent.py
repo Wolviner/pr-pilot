@@ -104,11 +104,14 @@ def build_context(
 def initial_state(
     ctx: RunContext, run_id: str, issue: Issue, *, approval_required: bool = False
 ) -> AgentState:
+    # The graph input is checkpointed before intake runs, so it must not hold raw issue text:
+    # only a stub (repo + number). intake loads the text and sanitizes it before storing it.
+    stub = Issue(repo=issue.repo, number=issue.number, title="", body="", url=issue.url)
     state: AgentState = {
         "run_id": run_id,
         "canary": ctx.canary,
         "mode": ctx.mode,
-        "issue": issue,
+        "issue": stub,
         "restricted_mode": False,
         "guard_findings": [],
         "status": "running",
@@ -118,7 +121,11 @@ def initial_state(
         "run_config": ctx.cfg.model_dump(mode="json"),
     }
     if ctx.task is not None:
-        state["task"] = ctx.task.model_dump(mode="json")
+        state["task"] = {
+            **ctx.task.model_dump(mode="json"),
+            "issue_title": "",
+            "issue_body": "",
+        }
     return state
 
 
@@ -290,7 +297,7 @@ async def _execute(
         session_id=session_id,
         tags=[ctx.mode, ctx.cfg.name, *tags],
         metadata=metadata,
-        input={"issue": f"{issue.repo}#{issue.number}", "title": issue.title},
+        input={"issue": f"{issue.repo}#{issue.number}"},
     ):
         try:
             if runtime is None:

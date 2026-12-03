@@ -75,6 +75,9 @@ class AgentState(TypedDict, total=False):
     approval_required: bool
     paused_at: str | None
     redaction_counts: dict[str, int]
+    hidden_content: dict[str, int]
+    injection_heuristic: dict[str, Any]
+    task_spec: dict[str, Any]
     config_name: str
     run_config: dict[str, Any]
     pr_url: str | None

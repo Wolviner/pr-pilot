@@ -94,6 +94,15 @@ def test_loop_breaker_same_tool_call() -> None:
     assert exc.value.limit == "loop_same_tool_call"
 
 
+def test_same_tool_call_in_different_nodes_is_not_a_loop() -> None:
+    t = tracker()
+    for node in ["localize", "reproduce", "plan_fix", "edit"]:
+        t.before_tool(node, "read_file", {"path": "a.py"})
+    t.before_tool("edit", "read_file", {"path": "a.py"})
+    with pytest.raises(LimitExceeded):
+        t.before_tool("edit", "read_file", {"path": "a.py"})
+
+
 def test_loop_breaker_same_diff_twice() -> None:
     t = tracker()
     t.record_diff("+a\n-b")
