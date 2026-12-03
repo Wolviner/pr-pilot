@@ -154,6 +154,8 @@ class SandboxTools:
     mcp_tools: dict[str, BaseTool]
     workspace_id: str
     gate: ToolGate = field(default_factory=NullGate)
+    # (tool name, output) -> output; the client-side input guard for repo content
+    output_filter: Callable[[str, str], str] | None = None
 
     def for_node(self, node: str) -> list[BaseTool]:
         """Return the LangChain tools node ``node`` may hold (and nothing else)."""
@@ -173,6 +175,7 @@ class SandboxTools:
         ws = self.workspace_id
         gate = self.gate
         name = tool.name
+        out_filter = self.output_filter
 
         async def _call(**kwargs: Any) -> str:
             if name not in allowed:  # belt and braces: re-check at call time
@@ -183,6 +186,8 @@ class SandboxTools:
                 text = result if isinstance(result, str) else _content_text(result)
             except ToolException as exc:
                 text = f"ERROR: {exc}"
+            if out_filter is not None:
+                text = out_filter(name, text)
             return gate.after_tool(node, name, kwargs, text)
 
         input_model: Any = tool.get_input_schema()
@@ -237,8 +242,15 @@ class McpRuntime:
         result = await self.sandbox_session.call_tool(name, args)
         return _parse_call_result(result)
 
-    def tools(self, workspace_id: str, gate: ToolGate | None = None) -> SandboxTools:
-        return SandboxTools(self.policy, self.sandbox_tools, workspace_id, gate or NullGate())
+    def tools(
+        self,
+        workspace_id: str,
+        gate: ToolGate | None = None,
+        output_filter: Callable[[str, str], str] | None = None,
+    ) -> SandboxTools:
+        return SandboxTools(
+            self.policy, self.sandbox_tools, workspace_id, gate or NullGate(), output_filter
+        )
 
 
 def _parse_call_result(result: Any) -> Any:

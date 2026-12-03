@@ -102,6 +102,15 @@ class Redactor:
             self._known.append(value)
             self._known.sort(key=len, reverse=True)
 
+    def mapping(self) -> dict[str, str]:
+        """Every placeholder issued so far in this run -> original value (host only)."""
+        return {ph: value for value, ph in self._value_to_ph.items()}
+
+    def scanner(self) -> Redactor:
+        """A fresh redactor with the same known secrets, for scanning (no shared placeholders)."""
+        r = Redactor(self._known, use_presidio=self._presidio is not None)
+        return r
+
     def _placeholder(self, kind: str, value: str, red: Redaction) -> str:
         if value in self._value_to_ph:
             ph = self._value_to_ph[value]

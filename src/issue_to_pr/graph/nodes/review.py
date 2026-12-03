@@ -75,7 +75,7 @@ def route_after_review(state: AgentState) -> str:
     status = state.get("status")
     if status == "give_up":
         return "give_up_report"
-    return "edit" if status == "running" else "policy_gate"
+    return "edit" if status == "running" else "output_scan"
 
 
 @guarded("policy_gate")
@@ -89,7 +89,7 @@ async def policy_gate(state: AgentState, runtime: Runtime[RunContext]) -> dict[s
     after = TestReport.model_validate(state.get("test_results") or state["baseline_tests"])
     safe_title = ctx.redactor.redact(issue.title).text
     branch = f"{ctx.policy.github.branch_prefix}issue-{issue.number}-{slugify(safe_title)}"
-    pr_title = f"Fix #{issue.number}: {safe_title}"[:120]
+    pr_title = state.get("pr_title") or f"Fix #{issue.number}: {safe_title}"[:120]
     scan = state.get("scan_report") or {}
     findings = state.get("guard_findings", [])
     injection: list[float] = [

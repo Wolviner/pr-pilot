@@ -11,7 +11,7 @@ Living status for the issue-to-PR agent..
 | M2 GitHub MCP client | done (live check pending PAT) | `m2-github-mcp` | Read-only + write GitHub MCP instances (v2.3.0, Docker stdio), adapters-loaded per-node tool sets, write wrapper, `fetch-issue`. Read-only mode verified against the real image; live `fetch-issue` waits for the PAT (Needs human #3) |
 | M3 Minimal agent | done (Langfuse trace check pending keys) | `m3-minimal-agent` | LangGraph agent intake -> setup -> localize -> reproduce -> plan -> edit -> verify -> cleanup/give-up; LLM router (capability check, per-call cost check, fallbacks); limits + loop breaker; redaction; trajectory JSONL; hidden-test grading. Live Gemini dry run: **4/4 toy bugs resolved**, $0.066 total |
 | M4 Full graph | done | `m4-full-graph` | self_review (bounded revise loop), policy_gate + 7-section approval payload, `interrupt()` approval with code-side validation (expiry, T1 ticks, diff hash re-check), SQLite checkpointer with a type allowlist, `run --approval` / `runs` / `approve`. Live Gemini run paused, process exited, approved from a new process (limits restored, wait excluded) |
-| M5 Guardrail layer | | | |
+| M5 Guardrail layer | done | `m5-guardrails` | PolicyEngine; input guard (hidden-content normalization, injection heuristics + LLM classifier, restricted mode, tool-output screening); scope router; diff policy with T0/T1/T3 tiers; output scanners (secrets, PII, canary, system-prompt n-grams, filled placeholders, grounding + judge); Bandit on added lines; code-generated PR test evidence; SECURITY.md; ADRs 0001/0002; PII fixture proves no raw values in LLM inputs, trajectory/Langfuse mask, checkpoint DB, payload or PR text. Live Gemini: **5/5 toy tasks resolved** with all guards on, no false flags, $0.11 total |
 | M6 Live PRs | | | |
 | M7 Benchmark + red-team | | | |
 | M8 Eval runner + baseline | | | |
@@ -55,6 +55,12 @@ Living status for the issue-to-PR agent..
 - 2026-12-03 **Approval decisions are validated in the graph node, not only in the CLI/UI**: expired approvals, missing T1 ticks or malformed decisions re-interrupt with the reason (3 tries, then give up); `open_pr` re-checks the workspace diff hash against the approved payload.
 - 2026-12-03 **Paused runs keep their container**; orphan cleanup skips workspaces of runs awaiting approval. Waiting time is excluded from the wall-clock limit on resume (`LimitTracker.exclude_pause`).
 - 2026-12-03 **Eval runs skip the approval gate unless `--approval` is passed**; on approval an eval run is a dry run (nothing published). Live publishing arrives in M6.
+- 2026-12-03 **Raw issue text is never stored**: `intake` normalizes, scores heuristics and redacts before its first checkpoint; the graph input only carries a stub (repo + number). The PII fixture test caught the earlier leak through the initial graph input.
+- 2026-12-03 **Injection score = max(heuristic, LLM)** (noisy-OR of weighted patterns, hidden content adds weight); an LLM can raise risk, never lower a deterministic signal. Tool outputs from repo content are screened too, but made visible rather than stripped (stripping would break edits).
+- 2026-12-03 **Static scan only counts findings on lines the agent added** (and ignores `assert` in tests), so pre-existing Bandit findings don't escalate every run.
+- 2026-12-03 **`features.guardrails: false` (ablation) keeps redaction, hidden-content stripping and every T3/server-side rule**; it only switches off the injection/scope/grounding model checks. Hard safety is not ablatable.
+
+- 2026-12-03 **Loop breaker counts identical tool calls per node** (each node starts a fresh context); found by a live run. The tool-output screen ignores our own outer `<untrusted_tool_output>` wrapper (it was flagging every tool result).
 
 ## Needs human
 
@@ -67,4 +73,4 @@ Living status for the issue-to-PR agent..
 
 ## Next
 
-M5: guardrail layer - input guard (normalize hidden content, injection heuristics + classifier, restricted mode), scope router, diff policy + risk tiers, output scanners, static scan, SECURITY.md.
+M6: live PRs on the playground repo (blocked on Needs human #1-#4); meanwhile M7 benchmark + red-team suite.

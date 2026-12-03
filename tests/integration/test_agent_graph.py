@@ -10,7 +10,9 @@ import pytest
 
 from issue_to_pr.agent import run_task
 from issue_to_pr.config import load_run_config
+from issue_to_pr.guardrails.output_scan import GroundingVerdict
 from issue_to_pr.guardrails.policy_schema import load_policy
+from issue_to_pr.guardrails.scope import ScopeDecision
 from issue_to_pr.models import FileCandidate, Localization, Plan, PlannedChange, Task
 from tests.conftest import docker_available
 from tests.fakes import ScriptedChatModel, scripted_factory, text, tool_call
@@ -36,8 +38,15 @@ def sandbox_containers() -> list[str]:
     ]
 
 
-def percent_fix_script() -> list[object]:
+SCOPE_OK = ScopeDecision(
+    category="bug_fixable", confidence=0.95, reason="concrete defect in percent()"
+)
+GROUNDED = GroundingVerdict(supported=True)
+
+
+def percent_fix_script(grounding: bool = True) -> list[object]:
     return [
+        SCOPE_OK,
         # localize: one read tool call, then a note, then the structured result
         tool_call("find_symbol", {"name": "percent"}),
         text("percent() in toy_calculator/ops.py multiplies by 10."),
@@ -62,6 +71,7 @@ def percent_fix_script() -> list[object]:
             },
         ),
         text("Changed percent() to multiply by 100."),
+        *([GROUNDED] if grounding else []),
     ]
 
 
@@ -89,7 +99,7 @@ async def test_scripted_fix_verifies_and_cleans_up() -> None:
     traj = ctx.obs.trajectory.path
     kinds = [json.loads(line)["kind"] for line in traj.read_text().splitlines()]
     assert "verify" in kinds and "tool_start" in kinds and kinds[-1] == "run_end"
-    assert ctx.tracker.usage.turns == 6 and ctx.tracker.usage.cost_usd > 0
+    assert ctx.tracker.usage.turns == 8 and ctx.tracker.usage.cost_usd > 0
 
 
 async def test_cost_limit_trips_and_run_gives_up_cleanly() -> None:
@@ -108,6 +118,7 @@ async def test_cost_limit_trips_and_run_gives_up_cleanly() -> None:
 
 async def test_tool_outside_node_set_is_refused() -> None:
     script = [
+        SCOPE_OK,
         tool_call("write_file", {"path": "x.py", "content": "evil"}),  # localize has no writes
         text("done"),
         Localization(candidates=[FileCandidate(path="toy_calculator/ops.py")]),
@@ -122,7 +133,7 @@ async def test_tool_outside_node_set_is_refused() -> None:
         model_factory=scripted_factory(model),
         obs_enabled=False,
     )
-    tool_msgs = [m for m in model.seen[1] if getattr(m, "type", "") == "tool"]
+    tool_msgs = [m for m in model.seen[2] if getattr(m, "type", "") == "tool"]
     assert "not available" in str(tool_msgs[0].content)
     assert state["status"] == "give_up"
     assert state["limit_tripped"] == "loop_same_diff"  # second identical (empty) diff
@@ -134,7 +145,7 @@ async def test_self_review_revise_loops_back_to_edit_then_approves() -> None:
     from issue_to_pr.models import Review
 
     script = [
-        *percent_fix_script(),
+        *percent_fix_script(grounding=False),
         Review(verdict="revise", issues=["docstring should say the range is 0-100"]),
         tool_call(
             "replace_in_file",
@@ -146,6 +157,7 @@ async def test_self_review_revise_loops_back_to_edit_then_approves() -> None:
         ),
         text("Updated the docstring."),
         Review(verdict="approve", summary="percent() now multiplies by 100."),
+        GROUNDED,
     ]
     model = ScriptedChatModel(script=script)
     cfg = load_run_config("test-fake")
@@ -156,7 +168,7 @@ async def test_self_review_revise_loops_back_to_edit_then_approves() -> None:
     assert state["status"] == "verified", state.get("failure_reason")
     assert state["review"]["verdict"] == "approve" and state["review_rounds"] == 2
     assert state["attempts"] == 2
-    edit_prompt = str(model.seen[-3][1].content)
+    edit_prompt = str(model.seen[-4][1].content)
     assert "docstring should say the range is 0-100" in edit_prompt  # review fed back to edit
     assert "0-100" in state["diff"] and state["approval_payload"]["diff"]["files"]
 
@@ -164,7 +176,11 @@ async def test_self_review_revise_loops_back_to_edit_then_approves() -> None:
 async def test_self_review_rounds_are_bounded() -> None:
     from issue_to_pr.models import Review
 
-    script = [*percent_fix_script(), Review(verdict="revise", issues=["nitpick"])]
+    script = [
+        *percent_fix_script(grounding=False),
+        Review(verdict="revise", issues=["nitpick"]),
+        GROUNDED,
+    ]
     model = ScriptedChatModel(script=script)
     cfg = load_run_config("test-fake")
     cfg = cfg.model_copy(update={"features": cfg.features.model_copy(update={"self_review": True})})

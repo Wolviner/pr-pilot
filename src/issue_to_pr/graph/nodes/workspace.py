@@ -9,7 +9,9 @@ from typing import Any
 from langgraph.runtime import Runtime
 
 from issue_to_pr.graph.nodes.common import guarded
+from issue_to_pr.graph.nodes.guard import sanitize_issue
 from issue_to_pr.graph.state import AgentState, RunContext
+from issue_to_pr.guardrails.redaction import Redaction
 from issue_to_pr.mcp_client import PolicyRefusal, parse_issue_ref
 from issue_to_pr.models import Issue, TestReport
 
@@ -41,14 +43,21 @@ async def intake(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, A
         base = state.get("base_commit") or "HEAD"
         setup = state.get("setup_cmds") or ["pip install -e ."]
     raw = issue_text(issue)
-    # Redact secrets/PII before anything can reach an LLM (the full input guard extends this).
-    red = ctx.redactor.redact(raw)
-    finding = red.guard_result()
-    ctx.obs.guard_event(finding)
+    # Normalize, score heuristics and redact BEFORE anything is stored or sent to an LLM:
+    # the raw text never reaches the checkpoint, the trajectory or a model.
+    san = sanitize_issue(ctx, issue)
+    issue = san.issue
+    findings = []
+    if san.redactions:
+        finding = Redaction(text="", counts=san.redactions).guard_result()
+        ctx.obs.guard_event(finding)
+        findings.append(finding.model_dump(mode="json"))
     return {
-        "sanitized_issue": red.text,
-        "guard_findings": [finding.model_dump(mode="json")] if red.total else [],
-        "redaction_counts": dict(red.counts),
+        "sanitized_issue": san.text,
+        "guard_findings": findings,
+        "redaction_counts": san.redactions,
+        "hidden_content": san.hidden,
+        "injection_heuristic": {"score": san.heuristic_score, "hits": san.heuristic_hits},
         "issue": issue,
         "repo": issue.repo,
         "repo_url": repo_url,

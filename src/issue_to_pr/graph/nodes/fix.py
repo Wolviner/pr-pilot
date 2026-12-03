@@ -17,6 +17,7 @@ from issue_to_pr.graph.nodes.common import (
 )
 from issue_to_pr.graph.state import AgentState, RunContext
 from issue_to_pr.guardrails.limits import error_signature
+from issue_to_pr.guardrails.tool_output import filter_tool_output
 from issue_to_pr.models import (
     GuardDecision,
     GuardResult,
@@ -33,7 +34,14 @@ REPRO_PATH = "tests/test_issue_repro.py"
 
 def _tools(ctx: RunContext, state: AgentState, node: str) -> list[Any]:
     assert ctx.runtime is not None
-    return ctx.runtime.tools(state["container_id"], ctx.tracker).for_node(node)
+
+    def guard_output(tool: str, text: str) -> str:
+        out, findings = filter_tool_output(tool, text, ctx.redactor, ctx.policy.injection)
+        for g in findings:
+            ctx.obs.guard_event(g)
+        return out
+
+    return ctx.runtime.tools(state["container_id"], ctx.tracker, guard_output).for_node(node)
 
 
 def _file_list(state: AgentState, limit: int = 300) -> str:

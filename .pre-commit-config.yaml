@@ -15,7 +15,8 @@ repos:
     hooks:
       - id: detect-secrets
         args: ["--baseline", ".secrets.baseline"]
-        exclude: ^(uv\.lock|tests/fixtures/.*|benchmark/redteam/.*)$
+        # fixtures that deliberately contain FAKE secrets/PII (guardrail tests)
+        exclude: ^(uv\.lock|tests/fixtures/.*|benchmark/redteam/.*|fixtures/toy-issues/toy-5-pii/.*)$
   - repo: local
     hooks:
       - id: ruff-check

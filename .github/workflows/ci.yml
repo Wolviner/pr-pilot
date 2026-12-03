@@ -31,7 +31,7 @@ jobs:
       - name: Unit + guardrail tests
         run: uv run pytest -q -m "not docker and not llm and not github and not langfuse"
       - name: Secret scan
-        run: uv run detect-secrets-hook --baseline .secrets.baseline $(git ls-files | grep -vE '^(uv\.lock|tests/fixtures/|benchmark/redteam/)')
+        run: uv run detect-secrets-hook --baseline .secrets.baseline $(git ls-files | grep -vE '^(uv\.lock|tests/fixtures/|benchmark/redteam/|fixtures/toy-issues/toy-5-pii/)')
 
   sandbox:
     runs-on: ubuntu-latest

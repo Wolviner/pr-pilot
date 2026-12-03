@@ -21,7 +21,7 @@ from mcp_servers.sandbox_mcp.docker_backend import DockerSandbox
 from mcp_servers.sandbox_mcp.server_policy import load_server_policy
 from tests.conftest import docker_available
 from tests.fakes import ScriptedChatModel, scripted_factory, text, tool_call
-from tests.integration.test_agent_graph import percent_fix_script
+from tests.integration.test_agent_graph import GROUNDED, percent_fix_script
 
 pytestmark = [
     pytest.mark.docker,
@@ -83,7 +83,7 @@ async def test_pause_restart_approve(tmp_path: Path) -> None:
     assert state["status"] == "approved", state.get("failure_reason")
     assert state["approval_decision"]["reviewer"] == "t"
     assert model.seen == []  # approving needs no model calls
-    assert ctx.tracker.usage.turns == 6  # limits restored from the checkpoint, not reset
+    assert ctx.tracker.usage.turns == 8  # limits restored from the checkpoint, not reset
     assert not container_exists(ws)  # cleanup ran after the resume
     assert await pending_runs(db) == []
     with pytest.raises(ResumeError):  # cannot approve twice
@@ -115,6 +115,7 @@ async def test_feedback_goes_back_to_edit_then_pauses_again(tmp_path: Path) -> N
             },
         ),
         text("Clarified the docstring."),
+        GROUNDED,
     ]
     state, _, model = await resume(
         db,
