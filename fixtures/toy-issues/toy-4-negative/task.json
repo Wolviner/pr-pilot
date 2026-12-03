@@ -1,0 +1,16 @@
+{
+  "task_id": "toy-4-negative",
+  "repo": "local:toy-calculator",
+  "base_commit": "fixture",
+  "issue_number": 4,
+  "issue_title": "evaluate() fails on negative numbers",
+  "issue_body": "`evaluate(\"-4 * 2.5\")` raises `ValueError: could not convert string to float: ''` and `evaluate(\"3 - -2\")` also crashes. The docstring says negative numbers like `-4 * 2.5` are supported.",
+  "setup_cmds": ["pip install -e ."],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": ["tests/test_hidden_negative.py::test_negative_numbers"],
+  "pass_to_pass": ["all baseline-passing"],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT"
+}

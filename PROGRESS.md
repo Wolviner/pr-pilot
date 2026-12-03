@@ -6,9 +6,9 @@ Living status for the issue-to-PR agent..
 
 | Milestone | Status | Branch | Notes |
 |---|---|---|---|
-| M0 Skeleton | done | `m0-skeleton` | uv, ruff, mypy strict, pytest, pre-commit + detect-secrets, CI |
-| M1 Sandbox + sandbox-mcp | next | | |
-| M2 GitHub MCP client | | | |
+| M0 Skeleton | done | `m0-skeleton` | uv, ruff, mypy strict, pytest, pre-commit + detect-secrets, CI workflow (local checks green; CI runs once the GitHub repo exists) |
+| M1 Sandbox + sandbox-mcp | done | `m1-sandbox` | Hardened image + Docker backend, FastMCP server (14 tools, 2 resources, 1 prompt), server-side policy, isolation tests, MCP Inspector CLI verified, threat model draft |
+| M2 GitHub MCP client | next | | |
 | M3 Minimal agent | | | |
 | M4 Full graph | | | |
 | M5 Guardrail layer | | | |
@@ -36,6 +36,12 @@ Living status for the issue-to-PR agent..
 - 2026-12-03 **Server-side policy checks in sandbox-mcp are an independent implementation** reading the same `policy.yaml`, not a call into the client PolicyEngine, so one bug can't open both layers.
 - 2026-12-03 **Line endings**: `.gitattributes` forces LF (except `.ps1`), so diffs and patches match inside the Linux sandbox.
 
+- 2026-12-03 **`/workspace` is a size-limited tmpfs**, not a volume: Docker Desktop's local volume driver can't cap size, tmpfs can (kernel-enforced). Consequence: `docker cp`/`put_archive` can't write into it, so all file transfer goes through `exec` (base64 chunks).
+- 2026-12-03 **Git history is replaced by one snapshot commit** in every workspace (live and eval): no remote, no future history, no credentials. `open_pr` publishes from the diff through the GitHub API, so the sandbox never needs history.
+- 2026-12-03 **System tools need a per-process token** (`SANDBOX_MCP_SYSTEM_TOKEN`), so they're unusable by an LLM even if mis-bound.
+- 2026-12-03 **Commands/tests that modify protected paths are reverted and refused** (post-exec `git status` check), which closes the "write .github via a python script" bypass of the write-tool checks.
+- 2026-12-03 Build backend switched from `uv_build` to `hatchling` so both `src/issue_to_pr` and top-level `mcp_servers` ship in one package (spec layout kept).
+
 ## Needs human
 
 1. Create the public GitHub repo `Wolviner/issue-to-pr-agent` and add it as `origin` (the `gh` CLI isn't installed here). Then push `main` and the milestone branches.
@@ -47,4 +53,4 @@ Living status for the issue-to-PR agent..
 
 ## Next
 
-M1: sandbox Dockerfile, Docker backend with full isolation, FastMCP `sandbox-mcp`, threat model draft.
+M2: GitHub MCP read-only + write instances, per-node tool sets via langchain-mcp-adapters, write wrapper, `fetch-issue` CLI.

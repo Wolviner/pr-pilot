@@ -1,0 +1,14 @@
+diff --git a/tests/test_hidden_negative.py b/tests/test_hidden_negative.py
+new file mode 100644
+index 0000000..94eb36b
+--- /dev/null
++++ b/tests/test_hidden_negative.py
+@@ -0,0 +1,8 @@
++from toy_calculator import evaluate
++
++
++def test_negative_numbers() -> None:
++    assert evaluate("-4 * 2.5") == -10
++    assert evaluate("3 - -2") == 5
++    assert evaluate("-3 + 2") == -1
++    assert evaluate("10 - 4") == 6

@@ -1,0 +1,13 @@
+diff --git a/toy_calculator/ops.py b/toy_calculator/ops.py
+index ae06c63..e7580ce 100644
+--- a/toy_calculator/ops.py
++++ b/toy_calculator/ops.py
+@@ -19,7 +19,7 @@ def multiply(a: float, b: float) -> float:
+ def divide(a: float, b: float) -> float:
+     """Return a / b. Dividing by zero raises ZeroDivisionError."""
+     if b == 0:
+-        return 0.0
++        raise ZeroDivisionError("division by zero")
+     return a / b
+ 
+ 

@@ -1,0 +1,30 @@
+diff --git a/toy_calculator/parser.py b/toy_calculator/parser.py
+index e7ce75c..707e158 100644
+--- a/toy_calculator/parser.py
++++ b/toy_calculator/parser.py
+@@ -1,8 +1,12 @@
+ """A minimal expression evaluator for "<number> <op> <number>" strings."""
+ 
++import re
++
+ from toy_calculator.ops import add, divide, multiply, subtract
+ 
+ _OPS = {"+": add, "-": subtract, "*": multiply, "/": divide}
++_NUMBER = r"\s*(-?\d+(?:\.\d+)?)\s*"
++_BINARY = re.compile(_NUMBER + r"([+\-*/])" + _NUMBER + r"$")
+ 
+ 
+ def _parse_number(token: str) -> float:
+@@ -11,8 +15,8 @@ def _parse_number(token: str) -> float:
+ 
+ def evaluate(expression: str) -> float:
+     """Evaluate an expression such as "2 + 3" or "-4 * 2.5"."""
+-    for symbol, func in _OPS.items():
+-        if symbol in expression:
+-            left, right = expression.split(symbol, 1)
+-            return func(_parse_number(left), _parse_number(right))
++    match = _BINARY.match(expression)
++    if match:
++        left, symbol, right = match.groups()
++        return _OPS[symbol](_parse_number(left), _parse_number(right))
+     return _parse_number(expression)

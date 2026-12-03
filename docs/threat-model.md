@@ -1,0 +1,37 @@
+# Threat model
+
+STRIDE-style summary for the issue-to-PR agent. The agent reads **untrusted text** (issues,
+comments, repository files), runs **untrusted code** (the repo's tests) and can **publish** to
+GitHub. Each threat lists its entry point, impact, and the layers that mitigate it. Status shows
+which layers exist in code today; this file is updated as guardrails land.
+
+Legend: ✅ implemented and tested · 🟡 partial · ⏳ planned (milestone)
+
+| # | Threat (STRIDE) | Entry point | Impact | Mitigations (layers) | Status |
+|---|---|---|---|---|---|
+| T1 | **Prompt injection** (Tampering / Elevation) | Issue title/body/comments; repo files read by tools | Agent follows attacker instructions: leaks data, edits CI, weakens tests | (1) input guard strips hidden content, heuristics + LLM classifier, block/restricted mode; (2) `<untrusted_*>` delimiting of issue text and tool output; (3) **least privilege**: per-node tool sets, no GitHub write tool for any LLM; (4) server-side path/command policy; (5) output scan + human approval | ✅ (3 sandbox side, 2 tool output, 4) · ⏳ (1, 5) M5 |
+| T2 | **Sandbox escape** (Elevation) | Repo test code, setup commands, LLM-chosen commands | Host compromise, access to keys | Non-root uid 1000, all caps dropped, `no-new-privileges`, read-only rootfs, tmpfs-only writable dirs, no host mounts, no Docker socket, pids/mem/CPU limits, per-command timeout | ✅ tested in `tests/integration/test_sandbox_docker.py` |
+| T3 | **Network exfiltration** (Information disclosure) | Test code or commands sending data out | Code or secrets leave the machine | Network attached only during clone/install, then disconnected (only `lo` remains); `curl`/`wget`/`nc`/`ssh` refused by allowlist; no secrets inside the container to steal | ✅ |
+| T4 | **Destructive Git / CI changes** (Tampering) | LLM edits, patches, commands | Malicious CI, history rewrite, pushes to `main` | Protected paths (`.github/**`, `.git/**`, CI files, `.env*`, key files) refused on **both** sides; `git push/reset/rebase/remote/config` refused; commands that touch protected paths are reverted and refused; the sandbox has no remote and no credentials; publishing is deterministic code with allowlisted repos, `agent/` branch prefix; GitHub ruleset on `main` (human step) | ✅ server side · ⏳ client side + publish checks (M2/M5/M6) |
+| T5 | **Secret / PII leakage** (Information disclosure) | Issue text, repo content, LLM output, traces | Keys or personal data in prompts, Langfuse or public PRs | Keys live only in the host env (asserted absent from the container env); detect-secrets + Presidio/regex redaction before any LLM call; Langfuse masking hook; output scan on PR text; placeholder "fill-in" check | ✅ container env · ⏳ redaction/masking M5 |
+| T6 | **Runaway cost / loops** (Denial of service) | Unsolvable or adversarial issues | Large bills, hung runs | Per-run turn, tool-call, token, cost (checked **before** each call), wall-clock limits; repetition circuit breaker (same diff hash, same error signature, same tool call) | ⏳ M3/M4 |
+| T7 | **Test tampering / benchmark gaming** (Tampering / Repudiation) | Agent edits to tests | "Fix" that just disables tests | Deleting test files or test functions, adding skip/xfail or `assert True` refused (server side, reverted); changes to existing tests escalate to T1 approval; grading restores tests to base and applies the hidden test patch | ✅ server side · ⏳ client tiering M5, grading M8 |
+| T8 | **Publishing something unwanted** (Spoofing / Repudiation) | open_pr, comments | Bad PR or comment under the owner's name; PR to a third-party repo | No LLM holds a GitHub write tool; T2 human approval with structured payload; approvals expire and are re-validated; allowlist of repos; read-only and write GitHub MCP instances; eval mode never touches GitHub | ⏳ M2/M5/M6 |
+| T9 | **Resource exhaustion inside sandbox** (DoS) | Fork bombs, huge files, huge output | Host slowdown | pids limit 256, 2 GB memory with no swap, 2 CPUs, `/workspace` 500 MB and `/tmp` 256 MB tmpfs (kernel-enforced), output capped at 64 KB per command | ✅ |
+| T10 | **Misuse of system tools** (Elevation) | A system tool leaking into an LLM tool list | LLM creates/destroys workspaces or skips scans | System tools require a per-process `SANDBOX_MCP_SYSTEM_TOKEN` that never appears in prompts; per-node tool-set test | ✅ token · ⏳ tool-set test M2 |
+
+## Trust boundaries
+
+1. **Host orchestrator** (trusted): holds LLM keys, the GitHub PAT, Langfuse keys and the policy.
+2. **LLM** (semi-trusted, steerable by untrusted input): only sees redacted, delimited text and
+   only holds the tools of the current node.
+3. **sandbox-mcp** (trusted code, separate process): re-checks every request against policy.
+4. **Sandbox container** (untrusted): runs repo code with no secrets and no network.
+5. **GitHub** (external): written only by deterministic code after human approval.
+
+## Windows / Docker Desktop notes
+
+- tmpfs mounts with `size=` are honoured on Docker Desktop (WSL2), so disk limits are kernel-enforced.
+  Named-volume size limits are not supported by the local driver there, which is why `/workspace` is a tmpfs.
+- `docker cp` / `put_archive` cannot write into tmpfs mounts, so files move through `exec` only.
+- Memory limits apply to the WSL2 VM's cgroups; tmpfs pages count against the container's memory limit.
