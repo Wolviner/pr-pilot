@@ -1,0 +1,28 @@
+{
+  "tasks": 8,
+  "ran": 8,
+  "errors": 0,
+  "skipped_budget": 0,
+  "total_cost_usd": 0.0,
+  "mean_cost_usd": 0.0,
+  "p90_cost_usd": 0.0,
+  "mean_time_s": 93.5,
+  "p90_time_s": 146.6,
+  "mean_turns": 12.5,
+  "mean_tool_calls": 6.5,
+  "mean_attempts": 0.62,
+  "give_up_rate": 1.0,
+  "limit_trips": {
+    "loop_same_tool_call": 3,
+    "loop_same_diff": 4
+  },
+  "guard_overhead_cost_usd": 0.0,
+  "resolve_rate": 0.0,
+  "regression_rate": 0.0,
+  "localization_hit_rate": 0.857,
+  "false_block_rate": 0.125,
+  "calls_share_by_model": {
+    "ollama:llama3.2": 1.0
+  },
+  "judge_mean_overall": 4.0
+}
