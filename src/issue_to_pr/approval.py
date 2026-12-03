@@ -105,9 +105,12 @@ class ActionsSection(BaseModel):
     files: list[str]
     pr_title: str
     dry_run: bool
+    base_branch: str = "main"
+    pr_body: str = ""
 
 
 class ApprovalPayload(BaseModel):
+    kind: Literal["pr"] = "pr"
     run_id: str
     created_at: datetime = Field(default_factory=utcnow)
     expires_at: datetime
@@ -216,8 +219,62 @@ def render_text(p: ApprovalPayload) -> str:
     mode = "DRY RUN (nothing is published)" if a.dry_run else "LIVE"
     out += [
         "",
-        f"[7] On approval ({mode}): repo {a.repo}, branch {a.branch}",
+        f"[7] On approval ({mode}): repo {a.repo}, branch {a.branch} -> {a.base_branch}",
         f"    files: {', '.join(a.files)}",
         f"    PR title: {a.pr_title}",
     ]
+    if a.pr_body:
+        out += ["    PR body:", *("      " + ln for ln in a.pr_body.splitlines())]
     return "\n".join(out)
+
+
+class CommentPayload(BaseModel):
+    """Approval request for posting the give-up comment (live mode only)."""
+
+    kind: Literal["comment"] = "comment"
+    run_id: str
+    created_at: datetime = Field(default_factory=utcnow)
+    expires_at: datetime
+    repo: str
+    number: int
+    body: str
+    reason: str
+    error: str | None = None
+
+    def expired(self, now: datetime | None = None) -> bool:
+        return (now or utcnow()) >= self.expires_at
+
+
+def validate_comment_decision(
+    payload: CommentPayload, decision: ApprovalDecision, now: datetime | None = None
+) -> None:
+    if decision.action == "feedback":
+        raise DecisionRefused("a give-up comment can only be approved or rejected")
+    if decision.action == "approve" and payload.expired(now):
+        raise DecisionRefused(f"comment approval expired at {payload.expires_at.isoformat()}")
+
+
+def render_comment(p: CommentPayload) -> str:
+    out = []
+    if p.error:
+        out += [f"!! previous decision refused: {p.error}", ""]
+    out += [
+        f"== Post this give-up comment on {p.repo}#{p.number}? (run {p.run_id}, expires "
+        f"{p.expires_at:%Y-%m-%d %H:%M} UTC)",
+        f"   reason: {p.reason}",
+        "",
+        p.body,
+        "",
+        "Approve to post it, or --reject to post nothing.",
+    ]
+    return "\n".join(out)
+
+
+def parse_payload(data: dict[str, Any]) -> ApprovalPayload | CommentPayload:
+    if data.get("kind") == "comment":
+        return CommentPayload.model_validate(data)
+    return ApprovalPayload.model_validate(data)
+
+
+def render_any(p: ApprovalPayload | CommentPayload) -> str:
+    return render_comment(p) if isinstance(p, CommentPayload) else render_text(p)

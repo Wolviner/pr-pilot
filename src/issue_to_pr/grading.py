@@ -71,7 +71,7 @@ def grade(
         res = sandbox.apply_patch_system(ws, tests_patch)
         if not res.ok:
             return GradeResult(False, error=f"tests.patch does not apply: {res.stderr[-300:]}")
-        baseline = sandbox.run_tests(ws.workspace_id)
+        baseline = sandbox.run_tests(ws.workspace_id, keep_going=True)
         filtered, dropped = filter_agent_diff(agent_diff, base_files, _patch_files(tests_patch))
         if filtered.strip():
             res = sandbox.apply_patch_system(ws, filtered)
@@ -81,7 +81,7 @@ def grade(
                     dropped_test_edits=dropped,
                     error=f"agent diff does not apply: {res.stderr[-300:]}",
                 )
-        after = sandbox.run_tests(ws.workspace_id)
+        after = sandbox.run_tests(ws.workspace_id, keep_going=True)
         f2p = {t: _passed(after, t) for t in task.fail_to_pass}
         p2p = sorted(t for t in baseline.passing() if t not in f2p)
         regressions = [t for t in p2p if not _passed(after, t)]

@@ -137,8 +137,16 @@ def runs() -> None:
     pending = asyncio.run(pending_runs())
     if not pending:
         typer.echo("no runs are waiting for approval")
+    from issue_to_pr.approval import CommentPayload
+
     for p in pending:
         flag = " EXPIRED" if p.expired() else ""
+        if isinstance(p, CommentPayload):
+            typer.echo(
+                f"{p.run_id}  {p.repo}#{p.number}  give-up comment  "
+                f"expires {p.expires_at:%Y-%m-%d %H:%M}Z{flag}"
+            )
+            continue
         typer.echo(
             f"{p.run_id}  {p.issue.repo}#{p.issue.number}  tier {p.diff.risk_tier}  "
             f"expires {p.expires_at:%Y-%m-%d %H:%M}Z{flag}  {p.issue.title[:60]}"
@@ -162,7 +170,7 @@ def approve(
 ) -> None:
     """Approve, reject or give feedback on a paused run (resumes from the checkpoint)."""
     from issue_to_pr.agent import ResumeError, pending_runs, resume_run
-    from issue_to_pr.approval import ApprovalDecision, render_text
+    from issue_to_pr.approval import ApprovalDecision, render_any
 
     if reject and feedback:
         typer.echo("choose either --reject or --feedback", err=True)
@@ -176,7 +184,7 @@ def approve(
         if not match:
             typer.echo(f"run {run_id} is not waiting for approval", err=True)
             raise typer.Exit(2)
-        typer.echo(render_text(match[0]) + "\n")
+        typer.echo(render_any(match[0]) + "\n")
     action = "reject" if reject else ("feedback" if feedback else "approve")
     decision = ApprovalDecision(action=action, reviewer=name, feedback=feedback, t1_ticks=tick)
     try:
@@ -185,6 +193,12 @@ def approve(
         typer.echo(f"refused: {exc}", err=True)
         raise typer.Exit(2) from exc
     _print_outcome(state, ctx)
+    if state.get("status") == "awaiting_comment_approval" and state.get("comment_payload"):
+        from issue_to_pr.approval import parse_payload
+
+        typer.echo("\n" + render_any(parse_payload(dict(state.get("comment_payload") or {}))))
+        typer.echo(f"\nContinue with: issue-to-pr approve {run_id} [--reject]")
+        return
     if state.get("status") == "awaiting_approval":
         payload: dict[str, Any] = dict(state.get("approval_payload") or {})
         interrupts: Any = state.get("__interrupt__") or []
@@ -194,6 +208,36 @@ def approve(
             typer.echo(f"\ndecision refused: {payload['error']}", err=True)
             raise typer.Exit(3)
         typer.echo(f"\nThe run is waiting for approval again: issue-to-pr approve {run_id}")
+
+
+@app.command()
+def fix(
+    issue: str = typer.Argument(
+        ..., help="Issue reference, e.g. Wolviner/issue-to-pr-playground#3"
+    ),
+    config: str = typer.Option("default", help="Run config name or path."),
+    base: str = typer.Option("main", "--base", help="Base branch the PR targets."),
+) -> None:
+    """Live mode: fix a GitHub issue and pause for approval before opening a PR.
+
+    Only repos listed in ALLOWED_PR_REPOS are accepted. Nothing is published until a human
+    runs `approve`.
+    """
+    from issue_to_pr.agent import run_live
+    from issue_to_pr.approval import parse_payload, render_any
+    from issue_to_pr.mcp_client import PolicyRefusal
+
+    cfg = load_run_config(config)
+    try:
+        state, ctx = asyncio.run(run_live(issue, cfg, base_branch=base))
+    except PolicyRefusal as exc:
+        typer.echo(f"refused: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    _print_outcome(state, ctx)
+    payload = state.get("comment_payload") or state.get("approval_payload")
+    if state.get("status") in ("awaiting_approval", "awaiting_comment_approval") and payload:
+        typer.echo("\n" + render_any(parse_payload(dict(payload))))
+        typer.echo(f"\nContinue (even after a restart) with: issue-to-pr approve {state['run_id']}")
 
 
 if __name__ == "__main__":

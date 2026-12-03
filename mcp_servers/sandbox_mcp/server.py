@@ -33,7 +33,13 @@ SYSTEM_TOKEN_ENV = "SANDBOX_MCP_SYSTEM_TOKEN"  # noqa: S105 (env var name)
 READ_TOOLS = ("list_dir", "read_file", "search_code", "find_symbol", "git_diff", "changed_files")
 WRITE_TOOLS = ("write_file", "replace_in_file", "apply_patch")
 EXEC_TOOLS = ("run_tests", "run_command")
-SYSTEM_TOOLS = ("create_workspace", "destroy_workspace", "run_static_scan", "remove_new_file")
+SYSTEM_TOOLS = (
+    "create_workspace",
+    "destroy_workspace",
+    "run_static_scan",
+    "remove_new_file",
+    "export_changes",
+)
 
 
 def wrap_untrusted(source: str, text: str) -> str:
@@ -95,6 +101,12 @@ def build_server(
         """[system] Run Bandit on changed Python files inside the container."""
         require_system(system_token)
         return sb().run_static_scan(ws)
+
+    @mcp.tool()
+    def export_changes(ws: str, system_token: str) -> dict[str, Any]:
+        """[system] Changed files with raw content, for publishing an approved change."""
+        require_system(system_token)
+        return sb().export_changes(ws)
 
     @mcp.tool()
     def remove_new_file(ws: str, path: str, system_token: str) -> dict[str, bool]:

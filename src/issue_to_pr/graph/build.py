@@ -18,10 +18,14 @@ from issue_to_pr.graph.nodes.fix import (
 from issue_to_pr.graph.nodes.guard import input_guard, output_scan, scope_router
 from issue_to_pr.graph.nodes.report import give_up_report
 from issue_to_pr.graph.nodes.review import (
+    draft_comment,
+    give_up_comment,
     human_approval,
     open_pr,
     policy_gate,
     route_after_approval,
+    route_after_cleanup,
+    route_after_draft,
     route_after_gate,
     route_after_review,
     self_review,
@@ -59,6 +63,8 @@ def build_graph(cfg: RunConfig, checkpointer: Any = None) -> Any:
     g.add_node("open_pr", open_pr)
     g.add_node("give_up_report", give_up_report)
     g.add_node("cleanup", cleanup)
+    g.add_node("draft_comment", draft_comment)
+    g.add_node("give_up_comment", give_up_comment)
     if cfg.features.reproduce:
         g.add_node("reproduce", reproduce)
     if cfg.features.self_review:
@@ -91,5 +97,13 @@ def build_graph(cfg: RunConfig, checkpointer: Any = None) -> Any:
     g.add_conditional_edges("human_approval", route_after_approval)
     g.add_conditional_edges("open_pr", _ok_or_give_up("cleanup"))
     g.add_edge("give_up_report", "cleanup")
-    g.add_edge("cleanup", END)
+    g.add_conditional_edges(
+        "cleanup", route_after_cleanup, {"draft_comment": "draft_comment", "__end__": END}
+    )
+    g.add_conditional_edges(
+        "draft_comment",
+        route_after_draft,
+        {"give_up_comment": "give_up_comment", "__end__": END},
+    )
+    g.add_edge("give_up_comment", END)
     return g.compile(checkpointer=checkpointer)

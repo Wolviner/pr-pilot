@@ -294,6 +294,27 @@ class DockerSandbox:
                 files.append({"status": line[:2].strip(), "path": line[3:].strip()})
         return files
 
+    def export_changes(self, workspace_id: str) -> dict[str, Any]:
+        """Changed files with raw content, for publishing (system use only).
+
+        Protected paths are refused here too, so nothing protected can ever be exported.
+        """
+        ws = self.get(workspace_id)
+        out: list[dict[str, Any]] = []
+        for f in self.changed_files(workspace_id):
+            path = self.policy.normalize_path(f["path"])
+            if self.policy.is_protected(path):
+                raise PolicyViolation("protected_path", f"refusing to export {path}")
+            deleted = f["status"] == "D"
+            out.append(
+                {
+                    "path": path,
+                    "status": f["status"],
+                    "content": None if deleted else self.read_raw(ws, path),
+                }
+            )
+        return {"base_commit": ws.base_commit, "files": out}
+
     def read_raw(self, ws: Workspace, rel: str) -> str | None:
         """Return file content (system use only), or None if missing."""
         script = (
@@ -380,11 +401,20 @@ class DockerSandbox:
 
     # ------------------------------------------------------------------ exec tools
     def run_tests(
-        self, workspace_id: str, selector: str | None = None, timeout_s: int | None = None
+        self,
+        workspace_id: str,
+        selector: str | None = None,
+        timeout_s: int | None = None,
+        *,
+        keep_going: bool = False,
     ) -> TestReport:
+        """Run pytest. ``keep_going`` (system callers only: grading, validation) keeps running
+        the other test files when one fails to import, so a baseline still has every test."""
         ws = self.get(workspace_id)
         timeout = min(int(timeout_s or self.cfg["test_timeout_s"]), int(self.cfg["test_timeout_s"]))
         argv = ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--color=no"]
+        if keep_going:
+            argv.append("--continue-on-collection-errors")
         argv += ["--json-report", "--json-report-file=/tmp/report.json", "--json-report-omit"]
         argv += ["collectors", "keywords", "streams", "log"]
         if selector:

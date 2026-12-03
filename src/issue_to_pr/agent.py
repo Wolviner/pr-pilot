@@ -13,7 +13,7 @@ from typing import Any, Literal
 from langchain_core.language_models import BaseChatModel
 from langgraph.types import Command
 
-from issue_to_pr.approval import ApprovalDecision, ApprovalPayload
+from issue_to_pr.approval import ApprovalDecision, ApprovalPayload, CommentPayload, parse_payload
 from issue_to_pr.checkpoint import open_checkpointer, thread_config, thread_ids
 from issue_to_pr.config import (
     PROJECT_ROOT,
@@ -28,10 +28,20 @@ from issue_to_pr.guardrails.limits import LimitTracker
 from issue_to_pr.guardrails.policy_schema import Policy, load_policy
 from issue_to_pr.guardrails.redaction import Redactor
 from issue_to_pr.llm import LLMRouter
-from issue_to_pr.mcp_client import McpRuntime, open_runtime
+from issue_to_pr.mcp_client import (
+    GitHubReader,
+    McpRuntime,
+    PolicyRefusal,
+    open_github_writer,
+    open_runtime,
+    parse_issue_ref,
+)
 from issue_to_pr.models import Issue, Task
 from issue_to_pr.observability import Observability
 from issue_to_pr.prompts import new_canary
+
+PAUSE_NODES = {"human_approval", "give_up_comment"}
+PAUSED_STATUSES = {"awaiting_approval", "awaiting_comment_approval"}
 
 
 class ResumeError(Exception):
@@ -166,6 +176,60 @@ async def run_task(
         )
 
 
+async def run_live(
+    issue_ref: str,
+    cfg: RunConfig,
+    *,
+    base_branch: str = "main",
+    model_factory: Callable[[str], BaseChatModel] | None = None,
+    obs_enabled: bool | None = None,
+    run_id: str | None = None,
+    runtime: McpRuntime | None = None,
+    policy: Policy | None = None,
+    settings: Settings | None = None,
+    db_path: Path | None = None,
+    github_read: Any = None,
+    github_writer_factory: Any = None,
+    repo_url: str | None = None,
+    setup_cmds: list[str] | None = None,
+) -> tuple[AgentState, RunContext]:
+    """Live mode: fetch the issue through the read-only GitHub MCP instance, fix it, and pause
+    at the approval gate. Publishing happens only after ``approve`` (always checkpointed).
+
+    Refuses up front unless the issue's repo is in ``ALLOWED_PR_REPOS``.
+    """
+    owner, repo, number = parse_issue_ref(issue_ref)
+    settings = settings or get_settings()
+    full = f"{owner}/{repo}".lower()
+    if full not in settings.allowed_pr_repos:
+        raise PolicyRefusal("repo_not_allowed", f"{full} is not in ALLOWED_PR_REPOS")
+    run_id = run_id or f"{repo}-{number}-{uuid.uuid4().hex[:8]}"
+    ctx = build_context(
+        cfg,
+        mode="live",
+        run_id=run_id,
+        settings=settings,
+        policy=policy,
+        model_factory=model_factory,
+        obs_enabled=obs_enabled,
+    )
+    ctx.github_read = github_read
+    ctx.github_writer_factory = github_writer_factory
+    state = initial_state(
+        ctx, run_id, Issue(repo=f"{owner}/{repo}", number=number, title=""), approval_required=True
+    )
+    state["base_branch"] = base_branch
+    if repo_url:
+        state["repo_url"] = repo_url
+    if setup_cmds is not None:
+        state["setup_cmds"] = setup_cmds
+    async with open_checkpointer(db_path) as saver:
+        graph = build_graph(cfg, checkpointer=saver)
+        return await _execute(
+            ctx, state, runtime, tags=["live"], graph=graph, thread=thread_config(run_id)
+        )
+
+
 async def _load_values(saver: Any, run_id: str) -> AgentState:
     tup = await saver.aget_tuple(thread_config(run_id))
     if tup is None:
@@ -183,8 +247,10 @@ async def resume_run(
     runtime: McpRuntime | None = None,
     policy: Policy | None = None,
     db_path: Path | None = None,
+    github_read: Any = None,
+    github_writer_factory: Any = None,
 ) -> tuple[AgentState, RunContext]:
-    """Continue a run paused at ``human_approval`` (works after a process restart).
+    """Continue a run paused at an approval gate (works after a process restart).
 
     Limits are restored from the checkpoint; time spent waiting for the human does not count
     against the wall-clock limit.
@@ -194,7 +260,7 @@ async def resume_run(
         cfg = RunConfig.model_validate(values["run_config"])
         graph = build_graph(cfg, checkpointer=saver)
         snap = await graph.aget_state(thread_config(run_id))
-        if "human_approval" not in (snap.next or ()):
+        if not PAUSE_NODES & set(snap.next or ()):
             raise ResumeError(
                 f"run {run_id} is not waiting for approval (status={values.get('status')})"
             )
@@ -209,6 +275,8 @@ async def resume_run(
             policy=policy,
             canary=values["canary"],
         )
+        ctx.github_read = github_read
+        ctx.github_writer_factory = github_writer_factory
         ctx.tracker.restore(values.get("limits_snapshot"))
         paused_at = values.get("paused_at")
         if paused_at:
@@ -224,26 +292,28 @@ async def resume_run(
         )
 
 
-async def pending_runs(db_path: Path | None = None) -> list[ApprovalPayload]:
-    """Runs currently paused at the approval gate, with the payload they are showing."""
-    out: list[ApprovalPayload] = []
+async def pending_runs(
+    db_path: Path | None = None,
+) -> list[ApprovalPayload | CommentPayload]:
+    """Runs currently paused at an approval gate, with the payload they are showing."""
+    out: list[ApprovalPayload | CommentPayload] = []
     async with open_checkpointer(db_path) as saver:
         for run_id in thread_ids(db_path):
             try:
                 values = await _load_values(saver, run_id)
             except ResumeError:
                 continue
-            if values.get("status") != "awaiting_approval":
+            if values.get("status") not in PAUSED_STATUSES:
                 continue
             cfg = RunConfig.model_validate(values["run_config"])
             snap = await build_graph(cfg, checkpointer=saver).aget_state(thread_config(run_id))
-            if "human_approval" not in (snap.next or ()):
+            if not PAUSE_NODES & set(snap.next or ()):
                 continue
-            payload: Any = values.get("approval_payload")
+            payload: Any = values.get("comment_payload") or values.get("approval_payload")
             interrupts = [i for t in snap.tasks for i in t.interrupts]
             if interrupts:
                 payload = interrupts[-1].value  # may carry a refusal reason
-            out.append(ApprovalPayload.model_validate(payload))
+            out.append(parse_payload(payload))
     return out
 
 
@@ -301,9 +371,16 @@ async def _execute(
     ):
         try:
             if runtime is None:
-                async with open_runtime(ctx.policy, ctx.settings) as rt:
+                live = ctx.mode == "live"
+                need_gh = live and ctx.github_read is None
+                async with open_runtime(ctx.policy, ctx.settings, with_github=need_gh) as rt:
                     ctx.runtime = rt
                     ctx.redactor.add_known_secret(rt.system_token)
+                    if live and ctx.github_read is None and rt.github_read is not None:
+                        ctx.github_read = GitHubReader.from_session(rt.github_read)
+                    if live and ctx.github_writer_factory is None:
+                        policy, settings = ctx.policy, ctx.settings
+                        ctx.github_writer_factory = lambda: open_github_writer(policy, settings)
                     final = await graph.ainvoke(graph_input, config=config, context=ctx)
             else:
                 ctx.runtime = runtime
@@ -323,7 +400,7 @@ async def _execute(
 
 
 def _score_run(ctx: RunContext, state: AgentState) -> None:
-    if state.get("status") == "awaiting_approval":
+    if state.get("status") in PAUSED_STATUSES:
         return  # scored when the run finishes
     u = ctx.tracker.usage
     ctx.obs.score("cost_usd", u.cost_usd)
