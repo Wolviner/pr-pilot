@@ -62,6 +62,9 @@ knows the API URL and token. Ports bind to `127.0.0.1`.
    with `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`. The containers
    refuse to start with a missing or short value.
 2. `docker compose build`, then `docker compose up -d`. This builds the sandbox image too.
+   Check the stack with `uv run python scripts/compose_smoke.py --sandbox`. It runs 12 checks:
+   health, auth on every route, UI login, sandbox-mcp not exposed and holding no other secrets,
+   and a real sandbox created through it.
 3. Open <http://127.0.0.1:7860> and log in. Pending runs show all seven approval sections. Tick
    every T1 reason, then Approve, Reject, or Send feedback. The reviewer recorded is the
    logged-in user.
