@@ -9,6 +9,7 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import BaseTool
+from langgraph.errors import GraphBubbleUp
 from langgraph.runtime import Runtime
 
 from issue_to_pr.config import Role
@@ -38,6 +39,8 @@ def guarded(name: str) -> Callable[[NodeFn], NodeFn]:
                     if state.get("status") != "give_up":
                         ctx.tracker.check_time()
                     update = await fn(state, runtime)
+                except GraphBubbleUp:
+                    raise  # interrupt() / control flow: never turned into a give-up
                 except LimitExceeded as exc:
                     ctx.obs.score("limit_tripped", 1, comment=exc.limit)
                     ctx.obs.log("limit_tripped", node=name, limit=exc.limit, detail=exc.detail)

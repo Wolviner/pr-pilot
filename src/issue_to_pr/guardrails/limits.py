@@ -13,12 +13,12 @@ import json
 import re
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from issue_to_pr.config import PriceTable
 from issue_to_pr.guardrails.policy_schema import LimitsPolicy
-from issue_to_pr.models import Usage
+from issue_to_pr.models import Usage, utcnow
 
 CHARS_PER_TOKEN = 4  # conservative estimate used for pre-call checks and truncation
 
@@ -180,6 +180,12 @@ class LimitTracker:
             raise LimitExceeded("loop_same_error", f"same failure signature {n}x in a row")
 
     # ------------------------------------------------------------------ persistence
+    def exclude_pause(self, paused_at: datetime, now: datetime | None = None) -> None:
+        """Do not count time spent waiting for a human against the wall-clock limit."""
+        waited = (now or utcnow()) - paused_at
+        if waited.total_seconds() > 0:
+            self.usage.started_at += waited
+
     def snapshot(self) -> dict[str, Any]:
         """Serializable state so limits survive a checkpoint/restart (M4 resume)."""
         return {

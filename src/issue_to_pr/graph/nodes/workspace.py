@@ -48,6 +48,7 @@ async def intake(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, A
     return {
         "sanitized_issue": red.text,
         "guard_findings": [finding.model_dump(mode="json")] if red.total else [],
+        "redaction_counts": dict(red.counts),
         "issue": issue,
         "repo": issue.repo,
         "repo_url": repo_url,

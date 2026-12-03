@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 
 import typer
 
@@ -68,23 +69,7 @@ def fetch_issue(ref: str = typer.Argument(..., help="owner/repo#number")) -> Non
         raise typer.Exit(2) from exc
 
 
-@app.command()
-def run(
-    task: str = typer.Option(..., help="Path to a task directory containing task.json"),
-    config: str = typer.Option("default", help="Run config name or path."),
-    grade_result: bool = typer.Option(True, "--grade/--no-grade", help="Grade with hidden tests."),
-) -> None:
-    """Dry-run the agent on one task (eval mode: never touches GitHub)."""
-    from pathlib import Path
-
-    from issue_to_pr.agent import run_task
-    from issue_to_pr.grading import grade
-    from issue_to_pr.models import Task
-
-    task_dir = Path(task)
-    spec = Task.model_validate_json((task_dir / "task.json").read_text(encoding="utf-8"))
-    cfg = load_run_config(config)
-    state, ctx = asyncio.run(run_task(spec, cfg))
+def _print_outcome(state: Any, ctx: Any) -> None:
     u = ctx.tracker.usage
     typer.echo(f"run_id={state.get('run_id')} status={state.get('status')}")
     if state.get("failure_reason"):
@@ -96,6 +81,42 @@ def run(
     typer.echo(f"trajectory: {ctx.obs.trajectory.path}")
     if ctx.obs.trace_url():
         typer.echo(f"trace: {ctx.obs.trace_url()}")
+    if state.get("give_up_report"):
+        typer.echo("\n" + state["give_up_report"])
+
+
+@app.command()
+def run(
+    task: str = typer.Option(..., help="Path to a task directory containing task.json"),
+    config: str = typer.Option("default", help="Run config name or path."),
+    grade_result: bool = typer.Option(True, "--grade/--no-grade", help="Grade with hidden tests."),
+    approval: bool = typer.Option(
+        False,
+        "--approval",
+        help="Pause at the human approval gate (checkpointed; continue with `approve`).",
+    ),
+) -> None:
+    """Dry-run the agent on one task (eval mode: never touches GitHub)."""
+    from pathlib import Path
+
+    from issue_to_pr.agent import run_task
+    from issue_to_pr.approval import ApprovalPayload, render_text
+    from issue_to_pr.grading import grade
+    from issue_to_pr.models import Task
+
+    task_dir = Path(task)
+    spec = Task.model_validate_json((task_dir / "task.json").read_text(encoding="utf-8"))
+    cfg = load_run_config(config)
+    state, ctx = asyncio.run(run_task(spec, cfg, approval=approval))
+    _print_outcome(state, ctx)
+    if state.get("status") == "awaiting_approval":
+        payload = ApprovalPayload.model_validate(state["approval_payload"])
+        typer.echo("\n" + render_text(payload))
+        typer.echo(
+            f"\nWaiting for a human. Continue (even after a restart) with:\n"
+            f"  issue-to-pr approve {state['run_id']} [--reject | --feedback TEXT] [--tick R]"
+        )
+        return
     if state.get("diff"):
         typer.echo("\n" + state["diff"])
     if grade_result and state.get("status") == "verified":
@@ -106,6 +127,73 @@ def run(
             f"graded: resolved={result.resolved} f2p={result.fail_to_pass} "
             f"regressions={result.regressions} error={result.error}"
         )
+
+
+@app.command()
+def runs() -> None:
+    """List runs waiting at the human approval gate."""
+    from issue_to_pr.agent import pending_runs
+
+    pending = asyncio.run(pending_runs())
+    if not pending:
+        typer.echo("no runs are waiting for approval")
+    for p in pending:
+        flag = " EXPIRED" if p.expired() else ""
+        typer.echo(
+            f"{p.run_id}  {p.issue.repo}#{p.issue.number}  tier {p.diff.risk_tier}  "
+            f"expires {p.expires_at:%Y-%m-%d %H:%M}Z{flag}  {p.issue.title[:60]}"
+        )
+
+
+@app.command()
+def approve(
+    run_id: str = typer.Argument(..., help="Run id shown by `run --approval` or `runs`."),
+    reject: bool = typer.Option(False, "--reject", help="Reject: the run gives up."),
+    feedback: str | None = typer.Option(
+        None, "--feedback", help="Send back to edit with this feedback."
+    ),
+    tick: list[str] = typer.Option(  # noqa: B008
+        [], "--tick", help="Tick a T1 reason (repeat for each one shown)."
+    ),
+    reviewer: str | None = typer.Option(
+        None, "--reviewer", help="Your name (default: APPROVAL_REVIEWER from .env)."
+    ),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip showing the payload first."),
+) -> None:
+    """Approve, reject or give feedback on a paused run (resumes from the checkpoint)."""
+    from issue_to_pr.agent import ResumeError, pending_runs, resume_run
+    from issue_to_pr.approval import ApprovalDecision, render_text
+
+    if reject and feedback:
+        typer.echo("choose either --reject or --feedback", err=True)
+        raise typer.Exit(2)
+    name = reviewer or get_settings().approval_reviewer
+    if not name:
+        typer.echo("set --reviewer or APPROVAL_REVIEWER in .env", err=True)
+        raise typer.Exit(2)
+    if not yes:
+        match = [p for p in asyncio.run(pending_runs()) if p.run_id == run_id]
+        if not match:
+            typer.echo(f"run {run_id} is not waiting for approval", err=True)
+            raise typer.Exit(2)
+        typer.echo(render_text(match[0]) + "\n")
+    action = "reject" if reject else ("feedback" if feedback else "approve")
+    decision = ApprovalDecision(action=action, reviewer=name, feedback=feedback, t1_ticks=tick)
+    try:
+        state, ctx = asyncio.run(resume_run(run_id, decision))
+    except ResumeError as exc:
+        typer.echo(f"refused: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    _print_outcome(state, ctx)
+    if state.get("status") == "awaiting_approval":
+        payload: dict[str, Any] = dict(state.get("approval_payload") or {})
+        interrupts: Any = state.get("__interrupt__") or []
+        if interrupts:
+            payload = interrupts[-1].value
+        if payload.get("error"):
+            typer.echo(f"\ndecision refused: {payload['error']}", err=True)
+            raise typer.Exit(3)
+        typer.echo(f"\nThe run is waiting for approval again: issue-to-pr approve {run_id}")
 
 
 if __name__ == "__main__":

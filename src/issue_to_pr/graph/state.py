@@ -71,6 +71,12 @@ class AgentState(TypedDict, total=False):
     approval_payload: dict[str, Any] | None
     approval_decision: dict[str, Any] | None
     human_feedback: str | None
+    review_feedback: str | None
+    approval_required: bool
+    paused_at: str | None
+    redaction_counts: dict[str, int]
+    config_name: str
+    run_config: dict[str, Any]
     pr_url: str | None
     pr_title: str
     pr_body: str

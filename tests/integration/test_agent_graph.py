@@ -10,6 +10,7 @@ import pytest
 
 from issue_to_pr.agent import run_task
 from issue_to_pr.config import load_run_config
+from issue_to_pr.guardrails.policy_schema import load_policy
 from issue_to_pr.models import FileCandidate, Localization, Plan, PlannedChange, Task
 from tests.conftest import docker_available
 from tests.fakes import ScriptedChatModel, scripted_factory, text, tool_call
@@ -127,3 +128,57 @@ async def test_tool_outside_node_set_is_refused() -> None:
     assert state["limit_tripped"] == "loop_same_diff"  # second identical (empty) diff
     lines = ctx.obs.trajectory.path.read_text()
     assert '"guard": "tool_gate"' in lines
+
+
+async def test_self_review_revise_loops_back_to_edit_then_approves() -> None:
+    from issue_to_pr.models import Review
+
+    script = [
+        *percent_fix_script(),
+        Review(verdict="revise", issues=["docstring should say the range is 0-100"]),
+        tool_call(
+            "replace_in_file",
+            {
+                "path": "toy_calculator/ops.py",
+                "old": "(e.g. percent(1, 4) == 25.0)",
+                "new": "(0-100, e.g. percent(1, 4) == 25.0)",
+            },
+        ),
+        text("Updated the docstring."),
+        Review(verdict="approve", summary="percent() now multiplies by 100."),
+    ]
+    model = ScriptedChatModel(script=script)
+    cfg = load_run_config("test-fake")
+    cfg = cfg.model_copy(update={"features": cfg.features.model_copy(update={"self_review": True})})
+    state, _ = await run_task(
+        load_task("toy-3-percent"), cfg, model_factory=scripted_factory(model), obs_enabled=False
+    )
+    assert state["status"] == "verified", state.get("failure_reason")
+    assert state["review"]["verdict"] == "approve" and state["review_rounds"] == 2
+    assert state["attempts"] == 2
+    edit_prompt = str(model.seen[-3][1].content)
+    assert "docstring should say the range is 0-100" in edit_prompt  # review fed back to edit
+    assert "0-100" in state["diff"] and state["approval_payload"]["diff"]["files"]
+
+
+async def test_self_review_rounds_are_bounded() -> None:
+    from issue_to_pr.models import Review
+
+    script = [*percent_fix_script(), Review(verdict="revise", issues=["nitpick"])]
+    model = ScriptedChatModel(script=script)
+    cfg = load_run_config("test-fake")
+    cfg = cfg.model_copy(update={"features": cfg.features.model_copy(update={"self_review": True})})
+    policy = load_policy()
+    policy = policy.model_copy(
+        update={"limits": policy.limits.model_copy(update={"max_review_rounds": 0})}
+    )
+    state, _ = await run_task(
+        load_task("toy-3-percent"),
+        cfg,
+        model_factory=scripted_factory(model),
+        obs_enabled=False,
+        policy=policy,
+    )
+    # no more revise rounds allowed: proceed, with the unresolved review shown to the human
+    assert state["status"] == "verified", state.get("failure_reason")
+    assert state["approval_payload"]["findings"]["review"]["issues"] == ["nitpick"]

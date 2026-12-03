@@ -43,6 +43,7 @@ WORKDIR = "/workspace"
 VENV = "/workspace/.venv"
 SETUP_NETWORK = "issue-to-pr-setup"
 UID = "1000:1000"
+REPORT_OMIT = {"collectors", "keywords", "streams", "log"}
 # The ONLY environment the container ever sees. No secrets, ever (a test asserts this).
 SAFE_ENV: dict[str, str] = {
     "HOME": "/tmp",
@@ -184,11 +185,13 @@ class DockerSandbox:
             self._workspaces[workspace_id] = ws
         return ws
 
-    def cleanup_orphans(self, older_than_s: int = 0) -> int:
+    def cleanup_orphans(self, older_than_s: int = 0, keep: set[str] | None = None) -> int:
         removed = 0
         now = time.time()
         label = self.cfg["label"]
         for c in self.client.containers.list(all=True, filters={"label": f"{label}=1"}):
+            if c.labels.get(f"{label}.workspace") in (keep or set()):
+                continue
             created = int(c.labels.get(f"{label}.created", "0"))
             if now - created >= older_than_s:
                 c.remove(force=True)
@@ -393,7 +396,8 @@ class DockerSandbox:
             argv += selector.split()
         self._exec(ws, ["rm", "-f", "/tmp/report.json"])
         res = self._exec(ws, argv, timeout=timeout, cap=200_000)
-        report = TestReport(command=" ".join(argv[3:]), exit_code=res.exit_code)
+        shown = [a for a in argv if not a.startswith("--json-report") and a not in REPORT_OMIT]
+        report = TestReport(command=" ".join(shown), exit_code=res.exit_code)
         report.timed_out = res.timed_out
         raw = self._exec(ws, ["cat", "/tmp/report.json"], cap=5_000_000)
         try:

@@ -74,6 +74,7 @@ class LimitsPolicy(_Strict):
     max_turns_per_node: dict[str, int]
     max_tool_calls: int
     max_failed_llm_calls: int = 10
+    max_review_rounds: int = 2
     max_output_tokens: int
     max_input_tokens: int
     max_tool_output_chars: int

@@ -16,6 +16,15 @@ from issue_to_pr.graph.nodes.fix import (
     verify,
 )
 from issue_to_pr.graph.nodes.report import give_up_report
+from issue_to_pr.graph.nodes.review import (
+    human_approval,
+    open_pr,
+    policy_gate,
+    route_after_approval,
+    route_after_gate,
+    route_after_review,
+    self_review,
+)
 from issue_to_pr.graph.nodes.workspace import cleanup, intake, setup_workspace
 from issue_to_pr.graph.state import AgentState, RunContext
 
@@ -41,10 +50,15 @@ def build_graph(cfg: RunConfig, checkpointer: Any = None) -> Any:
     g.add_node("plan_fix", plan_fix)
     g.add_node("edit", edit)
     g.add_node("verify", verify)
+    g.add_node("policy_gate", policy_gate)
+    g.add_node("human_approval", human_approval)
+    g.add_node("open_pr", open_pr)
     g.add_node("give_up_report", give_up_report)
     g.add_node("cleanup", cleanup)
     if cfg.features.reproduce:
         g.add_node("reproduce", reproduce)
+    if cfg.features.self_review:
+        g.add_node("self_review", self_review)
 
     g.add_edge(START, "intake")
     g.add_conditional_edges("intake", _ok_or_give_up("setup_workspace"))
@@ -58,8 +72,17 @@ def build_graph(cfg: RunConfig, checkpointer: Any = None) -> Any:
     g.add_conditional_edges(
         "verify",
         route_after_verify,
-        {"verified": "cleanup", "retry": "edit", "give_up": "give_up_report"},
+        {
+            "verified": "self_review" if cfg.features.self_review else "policy_gate",
+            "retry": "edit",
+            "give_up": "give_up_report",
+        },
     )
+    if cfg.features.self_review:
+        g.add_conditional_edges("self_review", route_after_review)
+    g.add_conditional_edges("policy_gate", route_after_gate)
+    g.add_conditional_edges("human_approval", route_after_approval)
+    g.add_conditional_edges("open_pr", _ok_or_give_up("cleanup"))
     g.add_edge("give_up_report", "cleanup")
     g.add_edge("cleanup", END)
     return g.compile(checkpointer=checkpointer)
