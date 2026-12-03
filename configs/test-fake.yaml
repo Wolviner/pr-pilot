@@ -1,0 +1,16 @@
+# Used by tests only: every role maps to the scripted fake model.
+name: test-fake
+models:
+  scope_router: fake:scripted
+  injection_classifier: fake:scripted
+  localize: fake:scripted
+  plan: fake:scripted
+  edit: fake:scripted
+  review: fake:scripted
+  judge: fake:scripted
+features:
+  reproduce: false
+  self_review: false
+  guardrails: true
+  llm_injection_classifier: false
+max_verify_attempts: 2

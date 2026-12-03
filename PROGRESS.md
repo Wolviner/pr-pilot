@@ -9,7 +9,7 @@ Living status for the issue-to-PR agent..
 | M0 Skeleton | done | `m0-skeleton` | uv, ruff, mypy strict, pytest, pre-commit + detect-secrets, CI workflow (local checks green; CI runs once the GitHub repo exists) |
 | M1 Sandbox + sandbox-mcp | done | `m1-sandbox` | Hardened image + Docker backend, FastMCP server (14 tools, 2 resources, 1 prompt), server-side policy, isolation tests, MCP Inspector CLI verified, threat model draft |
 | M2 GitHub MCP client | done (live check pending PAT) | `m2-github-mcp` | Read-only + write GitHub MCP instances (v2.3.0, Docker stdio), adapters-loaded per-node tool sets, write wrapper, `fetch-issue`. Read-only mode verified against the real image; live `fetch-issue` waits for the PAT (Needs human #3) |
-| M3 Minimal agent | next | | |
+| M3 Minimal agent | done (Langfuse trace check pending keys) | `m3-minimal-agent` | LangGraph agent intake -> setup -> localize -> reproduce -> plan -> edit -> verify -> cleanup/give-up; LLM router (capability check, per-call cost check, fallbacks); limits + loop breaker; redaction; trajectory JSONL; hidden-test grading. Live Gemini dry run: **4/4 toy bugs resolved**, $0.066 total |
 | M4 Full graph | | | |
 | M5 Guardrail layer | | | |
 | M6 Live PRs | | | |
@@ -46,6 +46,12 @@ Living status for the issue-to-PR agent..
 - 2026-12-03 **LLM-bound tools are wrappers, not raw adapter tools**: `ws` is injected by code and hidden from the model's schema, the node's allowlist is re-checked at call time, and every call passes through a `ToolGate` (limits/loop breaker hook). GitHub tools never become LangChain tools.
 - 2026-12-03 **Child MCP servers get a minimal env** (PATH and OS basics only): LLM and Langfuse keys are never forwarded to sandbox-mcp or the GitHub container; the PAT is forwarded by name only to GitHub instances.
 
+- 2026-12-03 **Langfuse v5 (OTel)**: one root `agent` observation per run, node spans, tool observations, guard events, scores; a `mask` hook runs the redactor on everything sent. A local masked trajectory JSONL is always written too, so runs are inspectable without Langfuse.
+- 2026-12-03 **Redaction is regex + detect-secrets (+ optional Presidio)** with typed placeholders; known secret values from settings are always redacted by value.
+- 2026-12-03 **Provider overload handling**: per-model fallback chain (3.8-flash -> 3.6-flash -> 3.5-flash-lite), 90 s hard timeout per call, sticky failover for the rest of the run. Failed calls are not turns but have their own cap (`max_failed_llm_calls`) and timed-out calls are charged their worst case (fail closed). Every attempt passes the pre-call limit check.
+- 2026-12-03 **`remove_new_file` is a system tool** (needs the server token): only code, not the LLM, can discard a rejected reproduction test, and only for untracked files.
+- 2026-12-03 **Grading drops agent edits to existing test files** and new files that clash with hidden tests, then requires all fail-to-pass tests to pass with no pass-to-pass regressions.
+
 ## Needs human
 
 1. Create the public GitHub repo `Wolviner/issue-to-pr-agent` and add it as `origin` (the `gh` CLI isn't installed here). Then push `main` and the milestone branches.
@@ -57,4 +63,4 @@ Living status for the issue-to-PR agent..
 
 ## Next
 
-M3: minimal end-to-end agent (intake -> setup -> localize -> edit -> verify -> cleanup), LLM layer with capability check and cost tracking, basic limits, Langfuse tracing (when keys arrive).
+M4: full graph - verify retry loop with circuit breaker, self-review, SQLite checkpointer, `interrupt()` approval (`issue-to-pr approve <run_id>`), resume after restart.

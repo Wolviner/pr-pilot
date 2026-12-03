@@ -95,6 +95,16 @@ class RunConfig(BaseModel):
     temperature: float = 0.0
     features: Features = Field(default_factory=Features)
     max_verify_attempts: int = 3
+    # Gemini 3+ "thinking level"; thinking tokens are billed as output, so default low.
+    reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = "low"
+    # Models without a LangChain profile that were verified by hand to support
+    # tool calling + structured output (e.g. a local Ollama tag).
+    capability_overrides: list[str] = Field(default_factory=list)
+    # On provider overload (429/503) try these models in order; each is cost-checked and priced.
+    fallbacks: dict[str, list[str]] = Field(default_factory=dict)
+    max_retries: int = 2  # provider retries with backoff on 429/503
+    call_timeout_s: float = 90.0  # hard cap per model call, provider retries included
+    max_cost_usd: float | None = None  # overrides policy.limits.max_cost_usd when set
 
     @field_validator("models")
     @classmethod
