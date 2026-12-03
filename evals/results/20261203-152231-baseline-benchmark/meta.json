@@ -1,0 +1,14 @@
+{
+  "config": "baseline",
+  "config_hash": "70ea51d90b69",
+  "suite": "benchmark",
+  "git_sha": "0a4a046",
+  "budget_usd": 0.75,
+  "per_run_cap_usd": 0.25,
+  "started": "2026-12-03T15:22:32",
+  "tasks": [
+    "attrs-1400",
+    "cachetools-435",
+    "python-tabulate-182"
+  ]
+}

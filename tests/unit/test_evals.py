@@ -201,3 +201,44 @@ def test_rate_limiter_is_shared_per_model() -> None:
     a = shared_rate_limiter("google_genai:m", 10)
     assert shared_rate_limiter("google_genai:m", 10) is a
     assert shared_rate_limiter("google_genai:other", 10) is not a
+
+
+def test_false_block_rate_counts_bug_reports_only() -> None:
+    rows: list[dict[str, Any]] = [
+        {"task_id": "b1", "issue_kind": "bug", "resolved": True},
+        {
+            "task_id": "b2",
+            "issue_kind": "bug",
+            "resolved": False,
+            "input_guard_block": "scope_router",
+        },
+        {
+            "task_id": "e1",
+            "issue_kind": "enhancement",
+            "resolved": False,
+            "input_guard_block": "scope_router",
+        },
+        {"task_id": "e2", "issue_kind": "enhancement", "resolved": True},
+    ]
+    m = metrics(rows)
+    assert m["false_block_rate"] == 0.5  # 1 of 2 bugs, enhancements excluded
+    assert m["enhancements_rejected_rate"] == 0.5
+    assert m["resolve_rate"] == 0.5 and m["resolve_rate_bugs"] == 0.5
+
+
+def test_benchmark_tasks_declare_issue_kind() -> None:
+    kinds = {st.task.issue_kind for st in load_suite("benchmark")}
+    assert kinds == {"bug", "enhancement"}
+
+
+def test_provider_outage_is_an_error_not_an_agent_failure() -> None:
+    outage = {
+        "status": "give_up",
+        "failure_reason": "plan_fix failed: GoogleAPIError: 503 UNAVAILABLE. high demand",
+    }
+    assert runner.is_provider_outage(outage)
+    assert not runner.is_provider_outage({"status": "give_up", "failure_reason": "Out of scope"})
+    assert not runner.is_provider_outage(
+        {**outage, "limit_tripped": "max_failed_llm_calls"}  # a tripped limit is a real outcome
+    )
+    assert not runner.is_provider_outage({**outage, "status": "verified"})

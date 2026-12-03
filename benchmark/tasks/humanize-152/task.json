@@ -19,6 +19,7 @@
   "gold_patch_path": "gold.patch",
   "test_patch_path": "tests.patch",
   "difficulty": "medium",
+  "issue_kind": "bug",
   "license": "MIT",
   "source_url": "https://github.com/python-humanize/humanize/pull/297"
 }

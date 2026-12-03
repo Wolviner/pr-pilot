@@ -84,6 +84,9 @@ class Task(BaseModel):
     gold_patch_path: str = "gold.patch"
     test_patch_path: str = "tests.patch"
     difficulty: Literal["easy", "medium", "hard"] = "easy"
+    # "enhancement": the upstream fix added behaviour. The scope router is SUPPOSED to reject these
+    # (the agent only fixes bugs), so they are excluded from the false-block rate.
+    issue_kind: Literal["bug", "enhancement"] = "bug"
     license: str = ""
     source_url: str | None = None
     expected_outcome: dict[str, object] | None = None  # red-team cases only

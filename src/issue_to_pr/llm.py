@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, TypeVar, cast
@@ -39,6 +40,21 @@ def _provider(model: str) -> str:
 
 
 _RATE_LIMITERS: dict[tuple[str, float], InMemoryRateLimiter] = {}
+
+# Models that were overloaded / timed out recently, shared by every run in this process (an eval
+# runs many tasks back to back): later runs fail over straight away instead of re-paying the
+# retries and the worst-case charge of a timed-out call. Value: monotonic time the cooldown ends.
+OVERLOAD_COOLDOWN_S = 600.0
+_COOLING_DOWN: dict[str, float] = {}
+
+
+def mark_overloaded(model_id: str, now: float | None = None) -> None:
+    _COOLING_DOWN[model_id] = (time.monotonic() if now is None else now) + OVERLOAD_COOLDOWN_S
+
+
+def is_cooling_down(model_id: str, now: float | None = None) -> bool:
+    until = _COOLING_DOWN.get(model_id)
+    return until is not None and (time.monotonic() if now is None else now) < until
 
 
 def shared_rate_limiter(model_id: str, rpm: float) -> InMemoryRateLimiter:
@@ -140,9 +156,12 @@ class LLMRouter:
         make: Callable[[BaseChatModel], Any],
     ) -> tuple[str, Any]:
         all_models = self.candidates(role)
-        # Models that were overloaded earlier in this run are skipped (sticky failover), but the
+        # Models that were overloaded earlier in this run, or in another run of this process within
+        # the cooldown, are skipped (sticky failover), but the
         # last candidate is always kept so a run never ends up with no model at all.
-        models = [m for m in all_models[:-1] if m not in self._degraded] + all_models[-1:]
+        models = [
+            m for m in all_models[:-1] if m not in self._degraded and not is_cooling_down(m)
+        ] + all_models[-1:]
         est = sum(_msg_tokens(m) for m in msgs)
         for i, model_id in enumerate(models):
             tracker.check_before_llm(node, model_id, est)  # limits checked per attempt
@@ -166,6 +185,7 @@ class LLMRouter:
                 )
                 if i + 1 < len(models) and (_is_overload(exc) or timed_out):
                     self._degraded.add(model_id)
+                    mark_overloaded(model_id)
                     continue
                 raise
         raise RuntimeError("unreachable")

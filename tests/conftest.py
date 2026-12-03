@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from functools import lru_cache
+
+import pytest
 
 
 @lru_cache(maxsize=1)
@@ -17,3 +20,13 @@ def docker_available() -> bool:
     except Exception:
         return False
     return True
+
+
+@pytest.fixture(autouse=True)
+def _reset_model_cooldowns() -> Iterator[None]:
+    """The overload cooldown is process-wide state: keep tests independent of each other."""
+    from issue_to_pr import llm
+
+    llm._COOLING_DOWN.clear()
+    yield
+    llm._COOLING_DOWN.clear()

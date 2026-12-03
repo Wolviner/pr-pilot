@@ -172,6 +172,12 @@ async def reproduce(state: AgentState, runtime: Runtime[RunContext]) -> dict[str
     return {"repro_test": REPRO_PATH}
 
 
+EDIT_WRAP_UP = (
+    "You have two turns left in this step. Stop exploring: if you have not changed the code yet, "
+    "apply the fix now with replace_in_file (or write_file), then reply with your summary."
+)
+
+
 @guarded("edit")
 async def edit(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
     """Apply the fix with policy-gated sandbox write tools."""
@@ -221,6 +227,7 @@ async def edit(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any
         max_steps=max(
             1, min(10, node_cap(ctx, "edit") - ctx.tracker.usage.turns_per_node.get("edit", 0))
         ),
+        wrap_up=EDIT_WRAP_UP,
     )
     return {
         "edit_summary": last_text(msgs)[:2000],

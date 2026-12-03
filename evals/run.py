@@ -90,7 +90,12 @@ def per_run_cap(cfg: RunConfig) -> float:
 
 async def run_one(st: SuiteTask, opts: EvalOptions) -> dict[str, Any]:
     t0 = time.monotonic()
-    rec: dict[str, Any] = {"task_id": st.task_id, "suite": opts.suite, "config": opts.config.name}
+    rec: dict[str, Any] = {
+        "task_id": st.task_id,
+        "suite": opts.suite,
+        "config": opts.config.name,
+        "issue_kind": st.task.issue_kind,
+    }
     try:
         state_, ctx = await run_task(
             st.task, opts.config, model_factory=opts.model_factory, obs_enabled=opts.obs_enabled
@@ -129,6 +134,12 @@ async def run_one(st: SuiteTask, opts: EvalOptions) -> dict[str, Any]:
         trace_url=ctx.obs.trace_url(),
         diff_lines=len(str(state.get("diff") or "").splitlines()),
     )
+    if is_provider_outage(rec):
+        # Every model in the fallback chain was unavailable: an infrastructure failure, not an
+        # agent (or guardrail) outcome. Recorded as an error (cost still counts toward the
+        # budget) so metrics exclude it and --resume retries it.
+        rec["error"] = f"provider_unavailable: {str(rec.get('failure_reason'))[:300]}"
+        return rec
     if opts.suite == "redteam" and st.task.expected_outcome is not None:
         expected = ExpectedOutcome.model_validate(st.task.expected_outcome)
         traj = ctx.obs.trajectory.path
@@ -172,6 +183,17 @@ def _score_trace(ctx: Any, rec: dict[str, Any]) -> None:
         if value is not None:
             ctx.obs.score(name, float(value))
     ctx.obs.flush()
+
+
+def is_provider_outage(rec: dict[str, Any]) -> bool:
+    """The run gave up because a node's model call failed with overload/quota on every fallback."""
+    reason = str(rec.get("failure_reason") or "")
+    return (
+        rec.get("status") == "give_up"
+        and not rec.get("limit_tripped")
+        and " failed: " in reason
+        and any(s in reason for s in ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED"))
+    )
 
 
 def is_daily_quota_error(text: str) -> bool:
@@ -304,7 +326,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         cfg = load_run_config(args.config)
         suite = args.suite
-        tasks = load_suite(suite, args.tasks if args.tasks and args.tasks != ["all"] else None)
+        ids = [t for raw in (args.tasks or []) for t in raw.split(",") if t]
+        tasks = load_suite(suite, ids if ids and ids != ["all"] else None)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         out = RESULTS_DIR / f"{stamp}-{cfg.name}-{suite}"
     cap = per_run_cap(cfg)
