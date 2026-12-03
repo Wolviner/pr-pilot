@@ -1,0 +1,29 @@
+{
+  "task_id": "arrow-1221",
+  "repo": "arrow-py/arrow",
+  "base_commit": "7ccbe66122ca53d90acf9c69c37aa95c81a1fe89",
+  "issue_number": 1221,
+  "issue_title": "Add week_start parameter to floor() and ceil()",
+  "issue_body": "<!--\nThanks for taking the time to submit this feature request.\n\nPlease provide us with a detailed description of the potential improvement.\n-->\n\n## Feature Request\n\nI would like to be able to specify the day of the week in the `floor` and `ceil` functions, e.g.\n\n```\nfirstday = month.floor('week',week_start=7)\n```\n\nFor now I am doing this as a workaround:\n\n```\nfirstday,_ = month.span('week',week_start=7)\n```\n\nwhich is essentially all that `floor` is doing anyway, so it looks like it should be possible to just pass along a `**kwargs` in both `floor` and `ceil` so that they also get all of the other optional functionality of `span`.",
+  "setup_cmds": [
+    "pip install -e .[test]",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_arrow.py::TestArrowSpan::test_ceil_week_start",
+    "tests/test_arrow.py::TestArrowSpan::test_floor_ceil_week_start_backward_compatibility",
+    "tests/test_arrow.py::TestArrowSpan::test_floor_ceil_week_start_ignored_for_non_week_frames",
+    "tests/test_arrow.py::TestArrowSpan::test_floor_ceil_week_start_validation",
+    "tests/test_arrow.py::TestArrowSpan::test_floor_ceil_week_start_values",
+    "tests/test_arrow.py::TestArrowSpan::test_floor_week_start"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "Apache-2.0",
+  "source_url": "https://github.com/arrow-py/arrow/pull/1222"
+}

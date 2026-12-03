@@ -1,0 +1,24 @@
+{
+  "task_id": "toolz-602",
+  "repo": "pytoolz/toolz",
+  "base_commit": "1fb2b9f1b69ab664a264944f4eafc290acce127d",
+  "issue_number": 602,
+  "issue_title": "`partition_all` outputs padding tokens on sequences with inaccurate `__len__`",
+  "issue_body": "This is definitely an unusual edge case, but it really had me scratching my head for a little bit.\n\nI have a long-running process where I use [tqdm](https://tqdm.github.io) to display a progress bar. It works through an unknown number of items, but, at the start, I can estimate the total number, even though it might be slightly off. So I set tqdm\u2019s `total` argument to the estimated total. This causes tqdm to set its iterator\u2019s `__len__` to the estimated total. Then `partition_all` uses `__len__` as a shortcut to remove the padding tokens it adds to the batches. Since `__len__` isn\u2019t accurate, a bunch of padding tokens get left in the resulting output.\n\nHere\u2019s a really simplified example:\n\n```py\ndef make_n(n):\n    for i in range(n):\n        yield i\n\n# This has no __len__\nfive = make_n(5)\n\n# This has an incorrect __len__ of 7.\nprogress = tqdm(five, total=7)\n\nfor batch in toolz.partition_all(10, progress):\n    print(batch)\n\n# Prints: (0, 1, 2, 3, 4, '__no__pad__', '__no__pad__')\n```\n\nObviously those `'__no__pad__'` strings shouldn\u2019t be there.\n\nHere\u2019s the shortcut code that causes the problem by relying on `__len__`: https://github.com/pytoolz/toolz/blob/08f2604f599847272d801c7f0467451de59fa33a/toolz/itertoolz.py#L731-L736\n\nAgain, this is obviously a weird case (I can\u2019t think of many other situations where I\u2019d be dealing with an inaccurate `__len__`), but I\u2019m wondering if it could be solved for by checking to make sure `prev[len(seq) % n - 1] is not no_pad`. If that check fails, then you could fall back to the binary search that\u2019s used when `__len__` is not available.",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "toolz/tests/test_itertoolz.py::test_partition_all"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "BSD",
+  "source_url": "https://github.com/pytoolz/toolz/pull/603"
+}

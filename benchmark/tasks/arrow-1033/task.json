@@ -1,0 +1,25 @@
+{
+  "task_id": "arrow-1033",
+  "repo": "arrow-py/arrow",
+  "base_commit": "80e5947de29b49c52c84c7bce9dedbf5532606fa",
+  "issue_number": 1033,
+  "issue_title": "Arrow 1.1.1 doesn't support get from decimal, but 0.15.2 support",
+  "issue_body": "<!--\r\nThanks for taking the time to submit this bug report.\r\n\r\nPlease provide us with a detailed description of the bug and a bit of information about your system.\r\n-->\r\n\r\n## Issue Description\r\n\r\nArrow 1.1.1 doesn't support get from decimal, but 0.15.2 support\r\n\r\n![image](https://user-images.githubusercontent.com/5227779/132082537-95bb3257-ab3f-4391-8717-05fea44142ca.png)\r\n\r\n\r\n<!--\r\nReplace this comment block with a description of the bug.\r\n\r\nBe sure to include details such as the expected and actual outcomes.\r\n-->\r\n\r\nOS: Darwin Kernel Version 20.3.0\r\nOS: Centos7\r\n## System Info\r\n\r\n- \ud83d\udda5  **OS name and version**: <!-- Replace with OS name and version (e.g. macOS 10.15.7). -->\r\n- \ud83d\udc0d  **Python version**: <!-- Replace with Python version (e.g. Python 3.8.5). -->\r\n- \ud83c\udff9  **Arrow version**: <!-- Replace with Arrow version. Run arrow.__version__ to find out! -->\r\n",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -r requirements-dev.txt",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_factory.py::TestGet::test_one_arg_decimal"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "Apache-2.0",
+  "source_url": "https://github.com/arrow-py/arrow/pull/1035"
+}

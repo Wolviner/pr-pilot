@@ -1,0 +1,29 @@
+{
+  "task_id": "attrs-1243",
+  "repo": "python-attrs/attrs",
+  "base_commit": "000c563473400aa086f6486a9c38ace0e77ea219",
+  "issue_number": 1243,
+  "issue_title": "Collections of inner validators for `deep_iterable`/`deep_mapping`",
+  "issue_body": "This is a copy of the first issue collected in #1206 to enable separate tracking of the bug.\r\n\r\n### The issue\r\n\r\nSome of the inner validators accept lists while others still require the explicit use of `and_`. For consistency, I think all of them should ideally be able to handle lists. For the `member_validator`, the change has been in implemented in https://github.com/python-attrs/attrs/pull/925, but `iterable_validator` still struggles with lists. For example, the following piece of code works, but replacing `any_` with a list will make it fail:\r\n```python\r\n@define\r\nclass A:\r\n    x: List[str] = field(\r\n        validator=deep_iterable(\r\n            member_validator=[instance_of(str), min_len(1)],\r\n            iterable_validator=and_(instance_of(list), min_len(1)),\r\n        ),\r\n    )\r\n```\r\nFor `deep_mapping`, lists/tuples not supported for any of its three arguments.\r\n\r\n",
+  "setup_cmds": [
+    "pip install -U 'pip>=25.1'",
+    "pip install -e .",
+    "pip install --group tests",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_validators.py::TestDeepIterable::test_validators_iterables[list]",
+    "tests/test_validators.py::TestDeepIterable::test_validators_iterables[tuple]",
+    "tests/test_validators.py::TestDeepMapping::test_validators_iterables[list]",
+    "tests/test_validators.py::TestDeepMapping::test_validators_iterables[tuple]"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/python-attrs/attrs/pull/1449"
+}

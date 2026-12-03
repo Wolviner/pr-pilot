@@ -1,0 +1,12 @@
+diff --git a/tests/test_hidden_percent.py b/tests/test_hidden_percent.py
+new file mode 100644
+index 0000000..dd1d837
+--- /dev/null
++++ b/tests/test_hidden_percent.py
+@@ -0,0 +1,6 @@
++from toy_calculator import percent
++
++
++def test_percent_quarter() -> None:
++    assert percent(1, 4) == 25.0
++    assert percent(50, 200) == 25.0

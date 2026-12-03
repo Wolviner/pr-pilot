@@ -1,0 +1,30 @@
+{
+  "task_id": "python-slugify-214",
+  "repo": "un33k/python-slugify",
+  "base_commit": "35aca63fc2672cba2c739ff6dff685a4f26a4f9a",
+  "issue_number": 214,
+  "issue_title": "allow_unicode splits words at combining marks (Hindi, Tamil, Arabic, Hebrew)",
+  "issue_body": "**What happened**\n\nWith `allow_unicode=True`, words in scripts that use combining marks get split at every vowel sign or diacritic. Hindi, Tamil, vocalized Arabic and pointed Hebrew all come out broken:\n\n```python\n>>> slugify('\u0939\u093f\u0928\u094d\u0926\u0940 \u092d\u093e\u0937\u093e', allow_unicode=True, algorithm='modern')\n'\u0939-\u0928-\u0926-\u092d-\u0937'\n>>> slugify('\u0ba4\u0bae\u0bbf\u0bb4\u0bcd', allow_unicode=True, algorithm='modern')\n'\u0ba4\u0bae-\u0bb4'\n>>> slugify('\u0645\u064f\u062d\u064e\u0645\u064e\u0651\u062f', allow_unicode=True, algorithm='modern')\n'\u0645-\u062d-\u0645-\u062f'\n>>> slugify('\u05e9\u05b8\u05c1\u05dc\u05d5\u05b9\u05dd', allow_unicode=True, algorithm='modern')\n'\u05e9-\u05dc\u05d5-\u05dd'\n>>> slugify('\u0130stanbul', allow_unicode=True, algorithm='modern')   # '\u0130'.lower() is 'i' + U+0307\n'i-stanbul'\n```\n\n**What you expected**\n\n`'\u0939\u093f\u0928\u094d\u0926\u0940-\u092d\u093e\u0937\u093e'`, `'\u0ba4\u0bae\u0bbf\u0bb4\u0bcd'`, `'\u0645\u064f\u062d\u064e\u0645\u064e\u0651\u062f'`, `'\u05e9\u05b8\u05c1\u05dc\u05d5\u05b9\u05dd'`: the marks belong to the letter before them, so the word should stay whole.\n\n**Why**\n\n`DISALLOWED_UNICODE_CHARS_PATTERN = re.compile(r'[\\W_]+')` in `slugify/slugify.py`. Python's `\\w` follows `str.isalnum()`, and most combining marks (categories Mn, Mc, Me \u2014 2543 code points) are not alnum, so each one is replaced by a dash.\n\n**Example**\n\n```python\nfrom slugify import slugify\n\nslugify('\u0939\u093f\u0928\u094d\u0926\u0940 \u092d\u093e\u0937\u093e', allow_unicode=True, algorithm='modern')  # '\u0939-\u0928-\u0926-\u092d-\u0937'\n```\n\n**Versions**\n\n- python-slugify: master (35aca63) / 9.1.3\n- Python: 3.15.2\n- Transliteration backend: not used (`allow_unicode=True`)\n- Algorithm: both. Legacy does the same, but I understand legacy is frozen, so this is only about `algorithm='modern'`.\n\n**Does this affect slugs you have already stored?**\n\nOnly for `algorithm='modern'` + `allow_unicode=True` with these scripts: a fix would change those slugs (from the broken form to the whole word). Legacy output would stay as is.\n\n**Possible fix (modern only)**\n\nKeep a mark when it follows a kept character, and treat everything else exactly as `[\\W_]+` does today. I checked every code point: for single characters the result is the same as the current pattern, so only text with combining marks changes. I have this ready on a branch with tests (legacy and custom `regex_pattern` untouched; pytest, mypy, flake8 and `tools/check_dist.py` pass) and can open a PR if you agree it should be fixed.\n\nNote: I found and checked this with help from an AI coding agent.\n",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_modern_combining_marks.py::ModernCombiningMarkTests::test_custom_regex_pattern_is_unchanged",
+    "tests/test_modern_combining_marks.py::ModernCombiningMarkTests::test_hard_cut_does_not_end_with_a_joiner",
+    "tests/test_modern_combining_marks.py::ModernCombiningMarkTests::test_identical_to_plain_filter_without_marks_or_joiners",
+    "tests/test_modern_combining_marks.py::ModernCombiningMarkTests::test_joiners_are_kept_only_inside_words",
+    "tests/test_modern_combining_marks.py::ModernCombiningMarkTests::test_legacy_default_is_unchanged",
+    "tests/test_modern_combining_marks.py::ModernCombiningMarkTests::test_marks_without_a_base_and_emoji_selectors_are_separators",
+    "tests/test_modern_combining_marks.py::ModernCombiningMarkTests::test_scripts_with_combining_marks_stay_whole"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "hard",
+  "license": "MIT",
+  "source_url": "https://github.com/un33k/python-slugify/pull/215"
+}

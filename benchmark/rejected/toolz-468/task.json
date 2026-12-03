@@ -1,0 +1,22 @@
+{
+  "task_id": "toolz-468",
+  "repo": "pytoolz/toolz",
+  "base_commit": "197979fa2f3bd567d7355e4ea6bb82ca4218a17d",
+  "issue_number": 468,
+  "issue_title": "Toolz.merge fails when provided one non-dict mapping",
+  "issue_body": "Here is a minimal reproducible example:\r\n\r\n```python\r\nIn [1]: import toolz, collections\r\n\r\nIn [2]: class Foo(collections.Mapping):\r\n   ...:     def __init__(self, d):\r\n   ...:         self.d = d\r\n   ...:     def __iter__(self):\r\n   ...:         return iter(self.d)\r\n   ...:     def __getitem__(self, key):\r\n   ...:         return self.d[key]\r\n   ...:     def __len__(self):\r\n   ...:         return len(self.d)\r\n   ...:\r\n\r\nIn [3]: d = Foo({1: 1})\r\n\r\nIn [4]: toolz.merge(d)\r\n```\r\n```python-traceback\r\n---------------------------------------------------------------------------\r\nTypeError                                 Traceback (most recent call last)\r\n<ipython-input-4-e5a2d80dd87f> in <module>\r\n----> 1 toolz.merge(d)\r\n\r\n~/miniconda/envs/dev/lib/python3.7/site-packages/toolz/dicttoolz.py in merge(*dicts, **kwargs)\r\n     36     rv = factory()\r\n     37     for d in dicts:\r\n---> 38         rv.update(d)\r\n     39     return rv\r\n     40\r\n\r\nTypeError: 'int' object is not iterable\r\n```\r\n\r\nI think that we might want to change the `dict` typecheck here to `Mapping`",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "BSD",
+  "source_url": "https://github.com/pytoolz/toolz/pull/469"
+}

@@ -1,0 +1,24 @@
+{
+  "task_id": "attrs-1664",
+  "repo": "python-attrs/attrs",
+  "base_commit": "f5e1e68893daa4186f2a099979c23527347f6998",
+  "issue_number": 1664,
+  "issue_title": "`from attrs import *` raises AttributeError: `__all__` still lists metadata removed in 24.1.0",
+  "issue_body": "`from attrs import *` raises `AttributeError`, because `attrs.__all__` still lists the packaging metadata that 24.1.0 removed (#1268). `__getattr__` from `_make_getattr` only answers `__version__` and `__version_info__`, so the star import stops at the first stale name. `from attr import *` works, since `attr.__all__` never listed them.\n\n```\n$ python -I -c 'from attrs import *'        # main 319c53c, Python 3.12.14\nAttributeError: module attrs has no attribute __author__\n$ python -I -c 'import attrs; print([n for n in attrs.__all__ if not hasattr(attrs, n)])'\n['__author__', '__copyright__', '__description__', '__email__', '__license__', '__title__', '__url__']\n```\n\nThe same command fails on the 25.4.0 and 26.1.0 wheels from PyPI. `dir(attrs)` also advertises the seven names, because `__dir__` unions `__all__` in. The stubs still declare them too (`src/attr/__init__.pyi:52-59`, `src/attrs/__init__.pyi:15-21`), so a type checker accepts `attrs.__url__`, which fails at runtime.\n\nThe fix deletes the seven entries from `src/attrs/__init__.py`, the eight metadata declarations from `src/attr/__init__.pyi` and the seven re-exports from `src/attrs/__init__.pyi`, plus a test that every name in `__all__` resolves for both packages. I'll open that PR today and link it here.\n",
+  "setup_cmds": [
+    "pip install -U 'pip>=25.1'",
+    "pip install -e .",
+    "pip install --group tests",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "source_url": "https://github.com/python-attrs/attrs/pull/1671"
+}

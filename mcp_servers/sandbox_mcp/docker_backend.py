@@ -87,6 +87,30 @@ class SandboxError(Exception):
     pass
 
 
+def parse_outcome(raw: str) -> TestOutcome:
+    """Map a pytest-json-report outcome to :class:`TestOutcome`.
+
+    pytest 9 reports tests that use ``subTest`` as e.g. ``"subtests passed"`` or
+    ``"subtests failed"``; anything unrecognised is an error (fail closed).
+    """
+    o = raw.strip().lower()
+    try:
+        return TestOutcome(o)
+    except ValueError:
+        pass
+    for word, outcome in (
+        ("xfail", TestOutcome.xfailed),
+        ("xpass", TestOutcome.xpassed),
+        ("fail", TestOutcome.failed),
+        ("error", TestOutcome.error),
+        ("pass", TestOutcome.passed),
+        ("skip", TestOutcome.skipped),
+    ):
+        if word in o:
+            return outcome
+    return TestOutcome.error
+
+
 class DockerSandbox:
     """Owns container lifecycle and all in-container operations. Enforces server policy."""
 
@@ -441,11 +465,7 @@ class DockerSandbox:
         report.skipped = int(summary.get("skipped", 0))
         report.duration_s = float(data.get("duration", 0.0))
         for t in data.get("tests", []):
-            outcome = t.get("outcome", "failed")
-            try:
-                report.outcomes[t["nodeid"]] = TestOutcome(outcome)
-            except ValueError:
-                report.outcomes[t["nodeid"]] = TestOutcome.error
+            report.outcomes[t["nodeid"]] = parse_outcome(str(t.get("outcome", "failed")))
         report.collection_error = res.exit_code in (2, 3, 4) or (not data and not res.timed_out)
         tail = (res.stdout + "\n" + res.stderr).strip()
         if report.failed or report.errors or report.collection_error or res.timed_out:

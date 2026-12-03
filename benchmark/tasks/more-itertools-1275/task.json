@@ -1,0 +1,25 @@
+{
+  "task_id": "more-itertools-1275",
+  "repo": "more-itertools/more-itertools",
+  "base_commit": "3ea9b009b19db0e01a83d51cee43e9935c0d657f",
+  "issue_number": 1275,
+  "issue_title": "numeric_range reverse iteration changes float values and overflows at datetime limits",
+  "issue_body": "`reversed(numeric_range(...))` can change the values and length of a floating-point range. It also raises `OverflowError` for valid ranges that start at a datetime limit.\n\nReproduced on Python 3.13.13 / Windows with master at `9ed3dbb0ae527230cd156d91d0af305478558fba`:\n\n```python\nfrom more_itertools import numeric_range\n\nvalues = numeric_range(0.0, 1.0, 0.1)\nforward = list(values)\nbackward = list(reversed(values))\n\nprint(len(forward), len(backward))\n# 10 11\n\nprint(backward[-1])\n# -0.09999999999999998\n\nassert backward == forward[::-1]  # fails\n```\n\nReverse iteration should produce exactly the original ten values in reverse order. The additional negative value lies outside the range, and several of the other values differ from those produced by forward iteration.\n\nA related endpoint problem appears with datetimes:\n\n```python\nfrom datetime import datetime, timedelta\nfrom more_itertools import numeric_range\n\nvalues = numeric_range(\n    datetime.min,\n    datetime.min + timedelta(days=2),\n    timedelta(days=1),\n)\nprint(list(values))\n# [datetime.datetime(1, 1, 1, 0, 0), datetime.datetime(1, 1, 2, 0, 0)]\n\nprint(list(reversed(values)))\n# OverflowError: date value out of range\n```\n\nThe expected reverse sequence contains January 2 followed by January 1. Descending ranges starting at `datetime.max` have the corresponding overflow.\n\n`__reversed__` currently constructs a new range using the final value as its start and `self._start - self._step` as its stop. That arithmetic can change floating-point values and move the stop beyond datetime's representable limits. Reading the original range's indexes in descending order appears to address both cases while preserving lazy iteration.\n\nThis report was prepared and reproduced with OpenAI Codex at the account owner's request.\n",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_more.py::NumericRangeTests::test_reversed_datetime_limits",
+    "tests/test_more.py::NumericRangeTests::test_reversed_preserves_float_values"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/more-itertools/more-itertools/pull/1276"
+}

@@ -1,0 +1,22 @@
+{
+  "task_id": "python-tabulate-246",
+  "repo": "astanin/python-tabulate",
+  "base_commit": "cecb08e9a34d7179a8e952d8d44555637aabe8d0",
+  "issue_number": 246,
+  "issue_title": "Adding a SEPARATING_LINE fails, for any format with padding",
+  "issue_body": "If a format with padding is used, the test for SEPARATING_LINE fails, resulting in a table containing an (unprintable) \\x01 character instead of a separating line.\r\n\r\nThis is because the padding is applied before the test for SEPARATING_LINE.  The row now contains \" \\x01 \", instead of \"\\x01\", so the test fails.\r\n\r\nHowever, since multi-line cells are post-padded, the test succeeds, and a separating line is added!\r\n\r\nSo, instead of pre-padding the rows, always pad them immediately before output.",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/astanin/python-tabulate/pull/279"
+}

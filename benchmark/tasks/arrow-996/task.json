@@ -1,0 +1,40 @@
+{
+  "task_id": "arrow-996",
+  "repo": "arrow-py/arrow",
+  "base_commit": "be57df5a7474dda3f6c16176ad181fa176039f2c",
+  "issue_number": 996,
+  "issue_title": "Humanize Format Relative Error For Multiple Granularities",
+  "issue_body": "<!--\r\nThanks for taking the time to submit this bug report.\r\n\r\nPlease provide us with a detailed description of the bug and a bit of information about your system.\r\n-->\r\n\r\n## Issue Description\r\n\r\n<!--\r\nReplace this comment block with a description of the bug.\r\n\r\nBe sure to include details such as the expected and actual outcomes.\r\n-->\r\n\r\n## System Info\r\n\r\n- \ud83d\udda5  **OS name and version**: <!-- Replace with OS name and version (e.g. macOS 10.15.7). -->\r\n- \ud83d\udc0d  **Python version**: <!-- Replace with Python version (e.g. Python 3.8.5). -->\r\n- \ud83c\udff9  **Arrow version**: <!-- Replace with Arrow version. Run arrow.__version__ to find out! -->\r\n\r\n```python\r\n    import arrow\r\n    arw = arrow.Arrow(2013, 1, 1, 0, 0, 0)\r\n    later = arw.shift(seconds=3600)\r\n    humanize_string = arw.humanize(later, granularity=[\"second\", \"hour\", \"day\", \"month\", \"year\"],)\r\n    print(humanize_string)\r\n    >>> \"in 0 years 0 months 0 days an hour and 0 seconds\"\r\n```\r\n\r\n\"in 0 years 0 months 0 days an hour and 0 seconds\" should be \"0 years 0 months 0 days an hour and 0 seconds ago\". I suspect this is dude to the fact in describe-mutli we take timeframes[-1], which in this case would be 0. This results in format relative defaulting to it's positive version. We might need a linear search through all the timeframe units to better determine the correct relative phrase to use. \r\n\r\n\r\n",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -r requirements-dev.txt",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_arrow.py::TestArrowDehumanize::test_gt_than_10_years",
+    "tests/test_arrow.py::TestArrowDehumanize::test_hour",
+    "tests/test_arrow.py::TestArrowDehumanize::test_hours",
+    "tests/test_arrow.py::TestArrowDehumanize::test_minute",
+    "tests/test_arrow.py::TestArrowDehumanize::test_minutes",
+    "tests/test_arrow.py::TestArrowDehumanize::test_mixed_granularity",
+    "tests/test_arrow.py::TestArrowDehumanize::test_mixed_granularity_day",
+    "tests/test_arrow.py::TestArrowDehumanize::test_mixed_granularity_day_hour",
+    "tests/test_arrow.py::TestArrowDehumanize::test_mixed_granularity_hours",
+    "tests/test_arrow.py::TestArrowDehumanize::test_now",
+    "tests/test_arrow.py::TestArrowDehumanize::test_seconds",
+    "tests/test_arrow.py::TestArrowDehumanize::test_slavic_locales",
+    "tests/test_arrow.py::TestArrowDehumanize::test_week",
+    "tests/test_arrow.py::TestArrowDehumanize::test_weeks",
+    "tests/test_arrow.py::TestArrowDehumanize::test_year",
+    "tests/test_arrow.py::TestArrowDehumanize::test_years"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "hard",
+  "license": "Apache-2.0",
+  "source_url": "https://github.com/arrow-py/arrow/pull/1077"
+}

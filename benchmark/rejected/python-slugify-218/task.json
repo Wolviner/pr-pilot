@@ -1,0 +1,22 @@
+{
+  "task_id": "python-slugify-218",
+  "repo": "un33k/python-slugify",
+  "base_commit": "4b6b5b42f050f1ce96899e015247d5e3901cc433",
+  "issue_number": 218,
+  "issue_title": "Docs: empty smart_truncate separator raises ValueError only on the word-boundary path",
+  "issue_body": "Reported by email by Arden (no GitHub account), filed here for the record.\n\nThe README and the legacy `smart_truncate` docstring in 9.2.0 say empty separators raise `ValueError`. They only do on the word-boundary path:\n\n```python\nsmart_truncate('aaa bbb', 3, False, '')  # 'aaa' (plain cut, no error)\nsmart_truncate('aaa bbb', 5, True, '')   # ValueError: empty separator\n```\n\nThe `ValueError` comes from `str.split('')` inside the word-boundary branch. Behavior is correct and frozen (legacy); only the wording is wrong. Docs-only fix, no release needed on its own.\n\n\ud83d\ude80 Generated with [Dojo](https://heydojo.ai) \u26e9\ufe0f\n",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "source_url": "https://github.com/un33k/python-slugify/pull/217"
+}

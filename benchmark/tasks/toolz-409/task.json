@@ -1,0 +1,24 @@
+{
+  "task_id": "toolz-409",
+  "repo": "pytoolz/toolz",
+  "base_commit": "c789e3cff7887f64a259d1364c589e827f59a654",
+  "issue_number": 409,
+  "issue_title": "Py37: accumulate raises StopIteration when input list is empty",
+  "issue_body": "```\r\n>>> from toolz.itertoolz import accumulate\r\n>>> list(accumulate(add, []))\r\nTraceback (most recent call last):\r\n  File \"/Users/nwani/m37/lib/python3.7/site-packages/toolz/itertoolz.py\", line 59, in accumulate\r\n    result = next(seq) if initial == no_default else initial\r\nStopIteration\r\n\r\nThe above exception was the direct cause of the following exception:\r\n\r\nTraceback (most recent call last):\r\n  File \"<stdin>\", line 1, in <module>\r\nRuntimeError: generator raised StopIteration\r\n```",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "toolz/tests/test_itertoolz.py::test_accumulate"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "BSD",
+  "source_url": "https://github.com/pytoolz/toolz/pull/410"
+}

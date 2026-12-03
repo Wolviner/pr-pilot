@@ -1,0 +1,26 @@
+{
+  "task_id": "attrs-1575",
+  "repo": "python-attrs/attrs",
+  "base_commit": "6851ab593cd25f3c14393e9355d57d22bec2a074",
+  "issue_number": 1575,
+  "issue_title": "attrs doesn't recognize ClassVar if not imported in Python 3.14",
+  "issue_body": "The following code\n\n```python\nfrom typing import TYPE_CHECKING\n\nimport attrs\n\nif TYPE_CHECKING:\n    from typing import ClassVar\n\n@attrs.define\nclass T:\n    t: ClassVar[str]\n\nT()\n```\n\nresults in:\n```python\nTraceback (most recent call last):\n  File \"/tmp/test.py\", line 12, in <module>\n    T()\n    ~^^\nTypeError: T.__init__() missing 1 required positional argument: 't'\n```\n\nSince the `if TYPE_CHECKING` block doesn't run, `ClassVar` isn't defined and attrs can't evaluate the ForwardRef or doesn't recognize `ClassVar`:\n\n```python\n>>> attrs.fields_dict(T)[\"t\"]\nAttribute(name='t', default=NOTHING, validator=None, repr=True, eq=True, eq_key=None, order=True, order_key=None, hash=None, init=True, metadata=mappingproxy({}), type=ForwardRef('ClassVar[str]', is_class=True, owner=<class '__main__.T'>), converter=None, kw_only=False, inherited=False, on_setattr=None, alias='t')\n```\n\nBefore Python 3.14, `T`'s definition would only run if you used a string annotation or `from __future__ import annotations` (which if used with 3.14, the above code runs fine), but with the new annotations behavior the class definition runs fine and this error appears. This is actually issue for dataclasses too, as I get the same error with them.\n\nI'm not sure if this is fixable, but decided to report it, because it catches you by surprise",
+  "setup_cmds": [
+    "pip install -U 'pip>=25.1'",
+    "pip install -e .",
+    "pip install --group tests",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_annotations.py::test_is_class_var[annot4]"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "source_url": "https://github.com/python-attrs/attrs/pull/1593"
+}

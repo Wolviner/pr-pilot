@@ -1,0 +1,24 @@
+{
+  "task_id": "marshmallow-2900",
+  "repo": "marshmallow-code/marshmallow",
+  "base_commit": "fea5428567960f15be0c9a3a4b99c0d9bb63848c",
+  "issue_number": 2900,
+  "issue_title": "`fields.Constant` with `required=True` flag raised `load_default` warning",
+  "issue_body": "I have a schema containing a `Constant`, with `required=True` set, as the schema is ultimately exported to an OpenAPI spec, and the field must be marked as `required` there.\n\nThe fix from #2894 now triggers the validation failure in https://github.com/marshmallow-code/marshmallow/blob/2a3812d5049c83e98db60a0869919521f97cd77d/src/marshmallow/fields.py#L216\n\nMy feeling on the fix is to undo the changes from #2894 and instead reproduce the `allow_none` flag initialization in `Constant.__init__`\n\nHappy to create a PR if you'd be happy with this fix.",
+  "setup_cmds": [
+    "pip install -e .[tests]",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_deserialization.py::TestFieldDeserialization::test_constant_with_required"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/marshmallow-code/marshmallow/pull/2901"
+}

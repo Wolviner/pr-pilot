@@ -1,0 +1,42 @@
+{
+  "task_id": "arrow-1078",
+  "repo": "arrow-py/arrow",
+  "base_commit": "a2ebb7e20b4897ee7b7bf4676a5ac3e6c0f27f47",
+  "issue_number": 1078,
+  "issue_title": "Czech/Slovak Locales Humanize Error When Zero Delta",
+  "issue_body": "<!--\r\nThanks for taking the time to submit this bug report.\r\n\r\nPlease provide us with a detailed description of the bug and a bit of information about your system.\r\n-->\r\n\r\n## Issue Description\r\n\r\nThe Czech and Slovak locales fail when using Humanize on a delta of zero. See the following example below. \r\n\r\n```python\r\narw = arrow.Arrow(2000, 2, 18, 1, 50, 30)\r\n\r\npast = arw.shift(minutes=0, days=-1)\r\n               \r\npast_string = past.humanize(\r\n         arw, locale='cs', granularity=[\"minute\", \"day\"]\r\n       )\r\n```\r\n\r\nI suspect this is due to the fact that typically humanize when it sees a zero delta, defaults to the plural timeframe (i.e second vs seconds). This causes an issue for these locales since the \"zero\" string for a timeframe is located in the non-plural timeframe unit within the timeframe object. \r\n\r\n## System Info\r\n\r\n- \ud83d\udda5  **OS name and version**: macOS 10.15.7 <!-- Replace with OS name and version (e.g. macOS 10.15.7). -->\r\n- \ud83d\udc0d  **Python version**: 3.9.6 <!-- Replace with Python version (e.g. Python 3.8.5). -->\r\n- \ud83c\udff9  **Arrow version**: 1.2.1 <!-- Replace with Arrow version. Run arrow.__version__ to find out! -->\r\n\r\n\r\n",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -r requirements-dev.txt",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_arrow.py::TestArrowDehumanize::test_czech_slovak",
+    "tests/test_arrow.py::TestArrowDehumanize::test_gt_than_10_years",
+    "tests/test_arrow.py::TestArrowDehumanize::test_hour",
+    "tests/test_arrow.py::TestArrowDehumanize::test_hours",
+    "tests/test_arrow.py::TestArrowDehumanize::test_minute",
+    "tests/test_arrow.py::TestArrowDehumanize::test_minutes",
+    "tests/test_arrow.py::TestArrowDehumanize::test_mixed_granularity",
+    "tests/test_arrow.py::TestArrowDehumanize::test_mixed_granularity_day",
+    "tests/test_arrow.py::TestArrowDehumanize::test_mixed_granularity_day_hour",
+    "tests/test_arrow.py::TestArrowDehumanize::test_mixed_granularity_hours",
+    "tests/test_arrow.py::TestArrowDehumanize::test_now",
+    "tests/test_arrow.py::TestArrowDehumanize::test_seconds",
+    "tests/test_arrow.py::TestArrowDehumanize::test_week",
+    "tests/test_arrow.py::TestArrowDehumanize::test_weeks",
+    "tests/test_arrow.py::TestArrowDehumanize::test_year",
+    "tests/test_arrow.py::TestArrowDehumanize::test_years",
+    "tests/test_locales.py::TestCzechLocale::test_format_timeframe",
+    "tests/test_locales.py::TestSlovakLocale::test_format_timeframe"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "Apache-2.0",
+  "source_url": "https://github.com/arrow-py/arrow/pull/1079"
+}

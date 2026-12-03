@@ -1,0 +1,60 @@
+diff --git a/arrow/arrow.py b/arrow/arrow.py
+index fef66c1..d750445 100644
+--- a/arrow/arrow.py
++++ b/arrow/arrow.py
+@@ -1384,7 +1384,7 @@ class Arrow:
+                 search_string = search_string.format(r"\d+")
+ 
+                 # Create search pattern and find within string
+-                pattern = re.compile(fr"{search_string}")
++                pattern = re.compile(fr"(^|\b|\d){search_string}")
+                 match = pattern.search(input_string)
+ 
+                 # If there is no match continue to next iteration
+diff --git a/arrow/constants.py b/arrow/constants.py
+index 008e8b7..d26bc0d 100644
+--- a/arrow/constants.py
++++ b/arrow/constants.py
+@@ -73,7 +73,20 @@ DEHUMANIZE_LOCALES = {
+     "zh-hk",
+     "nl",
+     "nl-nl",
++    "be",
++    "be-by",
++    "pl",
++    "pl-pl",
++    "ru",
++    "ru-ru",
+     "af",
++    "bg",
++    "bg-bg",
++    "ua",
++    "uk",
++    "uk-ua",
++    "mk",
++    "mk-mk",
+     "de",
+     "de-de",
+     "de-ch",
+diff --git a/arrow/locales.py b/arrow/locales.py
+index 2698074..6b1627e 100644
+--- a/arrow/locales.py
++++ b/arrow/locales.py
+@@ -172,7 +172,16 @@ class Locale:
+         humanized = " ".join(parts)
+ 
+         if not only_distance:
+-            humanized = self._format_relative(humanized, *timeframes[-1])
++            # Needed to determine the correct relative string to use
++            timeframe_value = 0
++
++            for _unit_name, unit_value in timeframes:
++                if trunc(unit_value) != 0:
++                    timeframe_value = trunc(unit_value)
++                    break
++
++            # Note it doesn't matter the timeframe unit we use on the call, only the value
++            humanized = self._format_relative(humanized, "seconds", timeframe_value)
+ 
+         return humanized
+ 

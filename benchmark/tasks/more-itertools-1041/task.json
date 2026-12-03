@@ -1,0 +1,24 @@
+{
+  "task_id": "more-itertools-1041",
+  "repo": "more-itertools/more-itertools",
+  "base_commit": "c0ed9d187906d202b9276a0750b3c377584cb75f",
+  "issue_number": 1041,
+  "issue_title": "Add `running_mean`?",
+  "issue_body": "### Description\n\nNow that `running_median` was added, maybe also add `running_mean`? Likewise a total version and a maxlen version.\n\n### References\n\n- [Moving average or running mean](https://stackoverflow.com/q/13728392) in Stack Overflow (311 upvotes)\n-  `moving_average` [deque recipe](https://docs.python.org/3/library/collections.html#deque-recipes)\n\n### Examples\n\n```python\nprint(*running_mean(range(1, 9)))\nprint(*running_mean(range(1, 9), maxlen=3))\n```\n\nOutput:\n\n```none\n1.0 1.5 2.0 2.5 3.0 3.5 4.0 4.5\n1.0 1.5 2.0 3.0 4.0 5.0 6.0 7.0\n```\n\n### Possible implementation\n\n```python\nfrom itertools import accumulate, count, chain, repeat, tee, islice\nfrom operator import truediv, sub\n\ndef running_mean(iterable, *, maxlen=None):\n    if maxlen is None:\n        return map(truediv, accumulate(iterable), count(1))\n    lengths = chain(range(1, maxlen), repeat(maxlen))\n    it1, it2 = tee(iterable)\n    deltas = chain(islice(it1, maxlen), map(sub, it1, it2))\n    return map(truediv, accumulate(deltas), lengths)\n```\n\n[Attempt This Online!](https://ato.pxeger.com/run?1=hZJBbsQgDEXVbU7BEkbpYtpNW2mOML1CxSROgkQAOaaaOUs3s2mlHqk9TZ1AiLoaNgib_-xv-PgKFxq8u14_I3X3T7933x36URgCJO_tJMwYPJLQTRPHaDVBLRofHfE2aONqgRBA85GAU2aypoFqYfgAqMnjiiCM0Jr3WkzxVFUtdAKjc8b1byNoJ-eS-mQZsqvFqM8W3OHVO1AvleBluhzkGmKOp_C8ECii43SQpcbWbwGr3LncK7VoGdbTMIlDsiJRux7kfq2uVm8yn5PKEN8w9MAytrzRl2QLlvRGTOOQi6RA5z55BHUhZfANGwnN-ty2Si_2cwxo2NTu3zCLlWfF9Bs3yrgfVYau3-EP)",
+  "setup_cmds": [
+    "pip install -e .",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_recipes.py::RunningMeanTests::test_basic"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/more-itertools/more-itertools/pull/1127"
+}

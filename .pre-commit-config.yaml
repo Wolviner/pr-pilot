@@ -4,9 +4,9 @@ repos:
     hooks:
       - id: check-yaml
       - id: end-of-file-fixer
-        exclude: ^(fixtures|benchmark/tasks)/
+        exclude: ^(fixtures|benchmark/(tasks|rejected|redteam))/
       - id: trailing-whitespace
-        exclude: ^(fixtures|benchmark/tasks)/
+        exclude: ^(fixtures|benchmark/(tasks|rejected|redteam))/
       - id: check-added-large-files
         args: ["--maxkb=800"]
       - id: detect-private-key
@@ -14,7 +14,8 @@ repos:
     rev: v1.5.0
     hooks:
       - id: detect-secrets
-        args: ["--baseline", ".secrets.baseline"]
+        # git commit SHAs of benchmark base commits are public ids, not secrets
+        args: ["--baseline", ".secrets.baseline", "--exclude-lines", '"base_commit": "[0-9a-f]{40}"']
         # fixtures that deliberately contain FAKE secrets/PII (guardrail tests)
         exclude: ^(uv\.lock|tests/fixtures/.*|benchmark/redteam/.*|fixtures/toy-issues/toy-5-pii/.*)$
   - repo: local

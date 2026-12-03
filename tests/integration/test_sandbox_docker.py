@@ -232,3 +232,25 @@ def test_run_tests_structured_and_edit_roundtrip(sandbox: DockerSandbox, ws: Wor
     assert sandbox.run_tests(ws.workspace_id).passed == 11
     diff = sandbox.git_diff(ws.workspace_id)
     assert "+    return part / whole * 100" in diff and "test_new_percent.py" in diff
+
+
+def test_keep_going_keeps_other_tests_when_one_file_fails_to_import(
+    sandbox: DockerSandbox,
+) -> None:
+    """Grading/validation baselines must still see every other test (pass_to_pass)."""
+    ws = sandbox.create_workspace("local:toy-calculator", "fixture", ["pip install -e ."])
+    try:
+        patch = (
+            "diff --git a/tests/test_new.py b/tests/test_new.py\nnew file mode 100644\n"
+            "--- /dev/null\n+++ b/tests/test_new.py\n@@ -0,0 +1,5 @@\n"
+            "+from toy_calculator import not_written_yet\n+\n+\n"
+            "+def test_new() -> None:\n+    assert not_written_yet()\n"
+        )
+        assert sandbox.apply_patch_system(ws, patch).ok
+        strict = sandbox.run_tests(ws.workspace_id)
+        assert strict.collection_error and not strict.passing()
+        kept = sandbox.run_tests(ws.workspace_id, keep_going=True)
+        assert len(kept.passing()) >= 5
+        assert not any(t.startswith("tests/test_new.py") for t in kept.passing())
+    finally:
+        sandbox.destroy_workspace(ws.workspace_id)

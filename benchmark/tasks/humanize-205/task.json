@@ -1,0 +1,29 @@
+{
+  "task_id": "humanize-205",
+  "repo": "python-humanize/humanize",
+  "base_commit": "7574e0cc377d80db0d2756fc2c5e0b8799a6f8b4",
+  "issue_number": 205,
+  "issue_title": "Decimal filesize YB to ZB rollover doesn't happen where expected",
+  "issue_body": "For all smaller units, we never see 1000, it always rolls over to the next. \r\n\r\n### What did you do?\r\n```python\r\nIn [5]: from humanize import filesize\r\nIn [6]: filesize.naturalsize(100_000_000_000_000_000_000_000)\r\nOut[6]: '100.0 ZB'\r\n\r\nIn [7]: filesize.naturalsize(1_000_000_000_000_000_000_000_000)\r\nOut[7]: '1000.0 ZB'\r\n\r\nIn [8]: filesize.naturalsize(10_000_000_000_000_000_000_000_000)\r\nOut[8]: '10.0 YB'\r\n```\r\n\r\nThe exact rollover happens here:\r\n\r\n```python\r\nIn [66]: filesize.naturalsize(1_000_000_000_000_000_050_331_648)\r\nOut[66]: '1000.0 ZB'\r\n\r\nIn [67]: filesize.naturalsize(1_000_000_000_000_000_050_331_649)\r\nOut[67]: '1.0 YB'\r\n```\r\n\r\n### What did you expect to happen?\r\n\r\nId expect to see 1 YB rather than 1000 ZB.\r\n\r\n### What versions are you using?\r\n\r\n* OS: 6.10.9-200.fc40.x86_64 (Fedora 40)\r\n* Python: 3.11.5\r\n* Humanize:  4.10.0\r\n\r\nI assume this is just a floating point precision limitation, so probably no fix is needed. ",
+  "setup_cmds": [
+    "pip install -e .[tests]",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_filesize.py::test_naturalsize[test_args70-1.0 MB]",
+    "tests/test_filesize.py::test_naturalsize[test_args71-1.0 GB]",
+    "tests/test_filesize.py::test_naturalsize[test_args72-1.0 TB]",
+    "tests/test_filesize.py::test_naturalsize[test_args73-1.0 MiB]",
+    "tests/test_filesize.py::test_naturalsize[test_args74-1.0 GiB]",
+    "tests/test_filesize.py::test_naturalsize[test_args75-1.0M]"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "easy",
+  "license": "MIT",
+  "source_url": "https://github.com/python-humanize/humanize/pull/329"
+}

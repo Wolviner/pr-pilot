@@ -1,0 +1,29 @@
+{
+  "task_id": "attrs-1246",
+  "repo": "python-attrs/attrs",
+  "base_commit": "6879ffd11d9c382782008a515e78765e46c178d6",
+  "issue_number": 1246,
+  "issue_title": "Optional inner validators for `deep_mapping`",
+  "issue_body": "This is a copy of the fourth issue collected in https://github.com/python-attrs/attrs/issues/1206 to enable separate tracking of the bug.\r\n\r\n### The issue\r\nFor `deep_iterable`, only the `iterable_validator` is optional, which makes sense because if no `member_validator` was provided, one should simply use a regular validator in the first place. However, for `deep_mapping`, both `value_validator` and `key_validator` are required. This makes its use unnecessarily complicated in certain situations. For example, validating only dictionary keys requires a rather cumbersome workaround and also results in unnecessary calls of the `value_validator`:\r\n```python\r\n@define\r\nclass B:\r\n    x: Dict[str, Any] = field(\r\n        validator=deep_mapping(\r\n            key_validator=and_(instance_of(str), min_len(1)),\r\n            value_validator=lambda *x: None,\r\n        )\r\n    )\r\n```\r\nInstead, I guess the user-friendly way would be to check that **at least one of them** is provided, but not necessarily both.",
+  "setup_cmds": [
+    "pip install -U 'pip>=25.1'",
+    "pip install -e .",
+    "pip install --group tests",
+    "pip install -U 'pytest>=8'"
+  ],
+  "test_cmd": "pytest -q",
+  "fail_to_pass": [
+    "tests/test_validators.py::TestDeepMapping::test_error_neither_validator_provided",
+    "tests/test_validators.py::TestDeepMapping::test_key_validator_can_be_none",
+    "tests/test_validators.py::TestDeepMapping::test_noncallable_validators[None-42-None]",
+    "tests/test_validators.py::TestDeepMapping::test_value_validator_can_be_none"
+  ],
+  "pass_to_pass": [
+    "all baseline-passing"
+  ],
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "tests.patch",
+  "difficulty": "medium",
+  "license": "MIT",
+  "source_url": "https://github.com/python-attrs/attrs/pull/1448"
+}

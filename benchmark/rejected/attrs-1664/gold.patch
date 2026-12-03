@@ -1,0 +1,19 @@
+diff --git a/src/attrs/__init__.py b/src/attrs/__init__.py
+index db0e463..5a1f8cd 100644
+--- a/src/attrs/__init__.py
++++ b/src/attrs/__init__.py
+@@ -36,14 +36,6 @@ __all__ = [
+     "Converter",
+     "Factory",
+     "NothingType",
+-    "__author__",
+-    "__copyright__",
+-    "__description__",
+-    "__doc__",
+-    "__email__",
+-    "__license__",
+-    "__title__",
+-    "__url__",
+     "__version__",
+     "__version_info__",
+     "asdict",

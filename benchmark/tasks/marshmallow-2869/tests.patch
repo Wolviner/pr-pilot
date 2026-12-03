@@ -1,0 +1,23 @@
+diff --git a/tests/test_validate.py b/tests/test_validate.py
+index e5cb33a3..d2a28c8f 100644
+--- a/tests/test_validate.py
++++ b/tests/test_validate.py
+@@ -726,13 +726,17 @@ def test_oneof_options():
+     assert list(oneof.options()) == expected
+ 
+     oneof = validate.OneOf([1, 2], ["one", "two", "three"])
+-    expected = [("1", "one"), ("2", "two"), ("", "three")]
++    expected = [("1", "one"), ("2", "two")]
+     assert list(oneof.options()) == expected
+ 
+     oneof = validate.OneOf([1, 2])
+     expected = [("1", ""), ("2", "")]
+     assert list(oneof.options()) == expected
+ 
++    # Empty choices with extra labels should produce no options
++    oneof = validate.OneOf(choices=[], labels=["extra"])
++    assert list(oneof.options()) == []
++
+ 
+ def test_oneof_text():
+     oneof = validate.OneOf([1, 2, 3], ["one", "two", "three"])

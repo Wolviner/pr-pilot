@@ -1,0 +1,49 @@
+diff --git a/toolz/compatibility.py b/toolz/compatibility.py
+index 51e3673..af6acfb 100644
+--- a/toolz/compatibility.py
++++ b/toolz/compatibility.py
+@@ -19,7 +19,7 @@ if PY3:
+     iteritems = operator.methodcaller('items')
+     iterkeys = operator.methodcaller('keys')
+     itervalues = operator.methodcaller('values')
+-    from collections.abc import Sequence
++    from collections.abc import Sequence, Mapping
+ else:
+     range = xrange
+     reduce = reduce
+@@ -31,4 +31,4 @@ else:
+     iteritems = operator.methodcaller('iteritems')
+     iterkeys = operator.methodcaller('iterkeys')
+     itervalues = operator.methodcaller('itervalues')
+-    from collections import Sequence
++    from collections import Sequence, Mapping
+diff --git a/toolz/dicttoolz.py b/toolz/dicttoolz.py
+index 91bff23..1756754 100644
+--- a/toolz/dicttoolz.py
++++ b/toolz/dicttoolz.py
+@@ -1,6 +1,6 @@
+ import operator
+ from toolz.compatibility import (map, zip, iteritems, iterkeys, itervalues,
+-                                 reduce)
++                                 reduce, Mapping)
+ 
+ __all__ = ('merge', 'merge_with', 'valmap', 'keymap', 'itemmap',
+            'valfilter', 'keyfilter', 'itemfilter',
+@@ -29,7 +29,7 @@ def merge(*dicts, **kwargs):
+     See Also:
+         merge_with
+     """
+-    if len(dicts) == 1 and not isinstance(dicts[0], dict):
++    if len(dicts) == 1 and not isinstance(dicts[0], Mapping):
+         dicts = dicts[0]
+     factory = _get_factory(merge, kwargs)
+ 
+@@ -54,7 +54,7 @@ def merge_with(func, *dicts, **kwargs):
+     See Also:
+         merge
+     """
+-    if len(dicts) == 1 and not isinstance(dicts[0], dict):
++    if len(dicts) == 1 and not isinstance(dicts[0], Mapping):
+         dicts = dicts[0]
+     factory = _get_factory(merge_with, kwargs)
+ 
