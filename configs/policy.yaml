@@ -77,6 +77,7 @@ commands:
     - ["git", "status"]
     - ["git", "log"]
     - ["git", "show"]
+    - ["git", "ls-files"]
     - ["ls"]
     - ["cat"]
     - ["rg"]
@@ -121,6 +122,7 @@ limits:
     self_review: 3
     output_scan: 3
   max_tool_calls: 60
+  max_failed_llm_calls: 10  # provider overload/timeouts per run (each also cost-charged if billable)
   max_output_tokens: 4096
   max_input_tokens: 60000
   max_tool_output_chars: 12000
@@ -146,7 +148,7 @@ tool_classes:
   read: [list_dir, read_file, search_code, find_symbol, git_diff, changed_files]
   write: [write_file, replace_in_file, apply_patch]
   exec: [run_tests, run_command]
-  system: [create_workspace, destroy_workspace, run_static_scan, git_diff, changed_files, apply_patch_system]
+  system: [create_workspace, destroy_workspace, run_static_scan, remove_new_file]
 
 github:
   branch_prefix: "agent/"

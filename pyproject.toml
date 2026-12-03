@@ -58,6 +58,7 @@ ignore = ["S101", "S603", "S607"]
 "tests/**" = ["S", "T20"]
 # /tmp paths here are inside the sandbox container (tmpfs), not on the host.
 "mcp_servers/sandbox_mcp/docker_backend.py" = ["S108"]
+"src/issue_to_pr/guardrails/redaction.py" = ["E501"]  # long regexes read better on one line
 "scripts/**" = ["T20"]
 "benchmark/**" = ["T20", "S"]
 "evals/**" = ["T20"]

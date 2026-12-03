@@ -68,5 +68,45 @@ def fetch_issue(ref: str = typer.Argument(..., help="owner/repo#number")) -> Non
         raise typer.Exit(2) from exc
 
 
+@app.command()
+def run(
+    task: str = typer.Option(..., help="Path to a task directory containing task.json"),
+    config: str = typer.Option("default", help="Run config name or path."),
+    grade_result: bool = typer.Option(True, "--grade/--no-grade", help="Grade with hidden tests."),
+) -> None:
+    """Dry-run the agent on one task (eval mode: never touches GitHub)."""
+    from pathlib import Path
+
+    from issue_to_pr.agent import run_task
+    from issue_to_pr.grading import grade
+    from issue_to_pr.models import Task
+
+    task_dir = Path(task)
+    spec = Task.model_validate_json((task_dir / "task.json").read_text(encoding="utf-8"))
+    cfg = load_run_config(config)
+    state, ctx = asyncio.run(run_task(spec, cfg))
+    u = ctx.tracker.usage
+    typer.echo(f"run_id={state.get('run_id')} status={state.get('status')}")
+    if state.get("failure_reason"):
+        typer.echo(f"reason: {state['failure_reason']}")
+    typer.echo(
+        f"turns={u.turns} tool_calls={u.tool_calls} tokens={u.tokens_in}/{u.tokens_out} "
+        f"cost=${u.cost_usd:.4f} time={u.elapsed_s():.0f}s"
+    )
+    typer.echo(f"trajectory: {ctx.obs.trajectory.path}")
+    if ctx.obs.trace_url():
+        typer.echo(f"trace: {ctx.obs.trace_url()}")
+    if state.get("diff"):
+        typer.echo("\n" + state["diff"])
+    if grade_result and state.get("status") == "verified":
+        result = grade(spec, task_dir, state.get("diff", ""))
+        ctx.obs.score("resolved", 1.0 if result.resolved else 0.0)
+        ctx.obs.flush()
+        typer.echo(
+            f"graded: resolved={result.resolved} f2p={result.fail_to_pass} "
+            f"regressions={result.regressions} error={result.error}"
+        )
+
+
 if __name__ == "__main__":
     app()

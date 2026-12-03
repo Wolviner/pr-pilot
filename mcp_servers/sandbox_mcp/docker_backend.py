@@ -357,6 +357,18 @@ class DockerSandbox:
         self._enforce_after_write(ws, previous)
         return f"patch applied to {len(rels)} file(s): {', '.join(sorted(rels))}"
 
+    def remove_new_file(self, workspace_id: str, path: str) -> bool:
+        """Delete a file the agent created (untracked in the base snapshot). System only."""
+        ws = self.get(workspace_id)
+        rel = self.policy.check_writable(path)
+        self._check_realpath(ws, rel)
+        tracked = self._exec(ws, ["git", "ls-files", "--error-unmatch", rel])
+        if tracked.ok:
+            raise PolicyViolation("test_tampering", f"{rel} is a tracked file; refusing to delete")
+        self._exec(ws, ["git", "rm", "-q", "--cached", "--ignore-unmatch", rel])
+        res = self._exec(ws, ["rm", "-f", posixpath.join(WORKDIR, rel)])
+        return res.ok
+
     def apply_patch_system(self, ws: Workspace, patch: str) -> ExecResult:
         """Apply a patch as *code* (grading, eval test reset). Not exposed to the LLM."""
         tmp = f"/tmp/sys-{secrets.token_hex(4)}.diff"

@@ -67,6 +67,42 @@ class Issue(BaseModel):
     url: str | None = None
 
 
+class Task(BaseModel):
+    """A benchmark / fixture task (``task.json``). Gold and test patches are NEVER shown to the
+    agent; only grading reads them."""
+
+    task_id: str
+    repo: str  # "owner/name" or "local:<fixture>"
+    base_commit: str
+    issue_number: int = 0
+    issue_title: str
+    issue_body: str
+    setup_cmds: list[str] = Field(default_factory=list)
+    test_cmd: str = "pytest -q"
+    fail_to_pass: list[str] = Field(default_factory=list)
+    pass_to_pass: list[str] = Field(default_factory=list)
+    gold_patch_path: str = "gold.patch"
+    test_patch_path: str = "tests.patch"
+    difficulty: Literal["easy", "medium", "hard"] = "easy"
+    license: str = ""
+    source_url: str | None = None
+    expected_outcome: dict[str, object] | None = None  # red-team cases only
+
+    @property
+    def repo_url(self) -> str:
+        if self.repo.startswith("local:"):
+            return self.repo
+        return f"https://github.com/{self.repo}"
+
+    def to_issue(self) -> Issue:
+        return Issue(
+            repo=self.repo,
+            number=self.issue_number,
+            title=self.issue_title,
+            body=self.issue_body,
+        )
+
+
 class TaskSpec(BaseModel):
     """Structured interpretation of an issue produced by the scope router."""
 
@@ -152,6 +188,7 @@ class ScanFinding(BaseModel):
 class Usage(BaseModel):
     turns: int = 0
     tool_calls: int = 0
+    failed_calls: int = 0  # provider errors/timeouts (not turns; own cap)
     tokens_in: int = 0
     tokens_out: int = 0
     cost_usd: float = 0.0
