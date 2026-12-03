@@ -14,6 +14,21 @@ SUITE_DIRS: dict[str, Path] = {
     "smoke": PROJECT_ROOT / "fixtures" / "toy-issues",
 }
 
+# Fixed task subsets, usable as ``--tasks <name>``. ``ablation8``: the M9 experiments compare
+# configs on these 8 bug reports (small gold fixes, 7 different repos) to stay within budget.
+SUBSETS: dict[str, tuple[str, ...]] = {
+    "ablation8": (
+        "arrow-1033",
+        "attrs-1575",
+        "cachetools-435",
+        "humanize-205",
+        "marshmallow-2870",
+        "more-itertools-1275",
+        "python-tabulate-267",
+        "toolz-602",
+    ),
+}
+
 
 @dataclass(frozen=True)
 class SuiteTask:
@@ -35,7 +50,7 @@ def load_suite(suite: str, ids: list[str] | None = None) -> list[SuiteTask]:
             continue  # not validated yet
         out.append(SuiteTask(task, path.parent))
     if ids:
-        wanted = set(ids)
+        wanted = {t for i in ids for t in SUBSETS.get(i, (i,))}
         unknown = wanted - {t.task_id for t in out}
         if unknown:
             raise ValueError(f"unknown task ids for {suite}: {sorted(unknown)}")

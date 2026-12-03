@@ -108,6 +108,8 @@ class RunConfig(BaseModel):
     # Client-side request rate per model (shared by all runs in a process), e.g. for free-tier
     # API quotas. Calls wait for a slot instead of failing with 429.
     requests_per_minute: float | None = None
+    # Ollama context window (its default of 4096 tokens is too small for the agent's prompts).
+    num_ctx: int | None = Field(default=None, ge=2048)
 
     @field_validator("models")
     @classmethod
@@ -118,7 +120,10 @@ class RunConfig(BaseModel):
         return value
 
     def config_hash(self) -> str:
-        return hashlib.sha256(self.model_dump_json().encode()).hexdigest()[:12]
+        # Unset optional knobs are left out so adding one doesn't change existing configs' hashes
+        # (result folders are resumed only when the hash matches).
+        exclude = {"num_ctx"} if self.num_ctx is None else set()
+        return hashlib.sha256(self.model_dump_json(exclude=exclude).encode()).hexdigest()[:12]
 
 
 def load_yaml(path: Path) -> dict[str, Any]:

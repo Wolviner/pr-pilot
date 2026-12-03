@@ -307,3 +307,11 @@ def test_report_shows_which_models_actually_answered() -> None:
         {"task_id": "c", "error": "provider_unavailable", "calls_per_model": {"g:flash": 9}},
     ]
     assert metrics(rows)["calls_share_by_model"] == {"g:lite": 0.875, "g:flash": 0.125}
+
+
+def test_named_subset_expands_to_eight_bug_tasks() -> None:
+    from evals.suites import SUBSETS
+
+    tasks = load_suite("benchmark", ["ablation8"])
+    assert [t.task_id for t in tasks] == sorted(SUBSETS["ablation8"])
+    assert all(t.task.issue_kind == "bug" for t in tasks)

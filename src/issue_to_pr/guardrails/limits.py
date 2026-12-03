@@ -58,6 +58,10 @@ def diff_hash(diff: str) -> str:
     return hashlib.sha256(body.encode()).hexdigest()[:16]
 
 
+# Tools that change the workspace (policy.yaml ``tool_classes.write``; a test keeps them in sync).
+WRITE_TOOLS = frozenset({"write_file", "replace_in_file", "apply_patch"})
+
+
 @dataclass
 class LimitTracker:
     """Per-run counters. Implements the ``ToolGate`` protocol for sandbox tool calls."""
@@ -70,6 +74,10 @@ class LimitTracker:
     tool_call_counts: Counter[str] = field(default_factory=Counter)
     diff_hash_counts: Counter[str] = field(default_factory=Counter)
     error_sigs: list[str] = field(default_factory=list)
+    # Bumped by every successful write: re-reading a file after changing it is progress, not a
+    # loop, so read-only calls are counted per workspace version. Writes are counted across
+    # versions (the same write again is a loop), and loop_same_diff still catches edit cycles.
+    workspace_version: int = 0
     on_event: Any = None  # optional callback(kind: str, payload: dict) for tracing
 
     @property
@@ -146,6 +154,8 @@ class LimitTracker:
             raise LimitExceeded("max_tool_calls", f"{self.usage.tool_calls} tool calls used")
         # keyed per node: each node starts a fresh context, so one read per node is legitimate
         sig = node + ":" + name + ":" + json.dumps(args, sort_keys=True, default=str)
+        if name not in WRITE_TOOLS:
+            sig = f"v{self.workspace_version}:{sig}"
         self.tool_call_counts[sig] += 1
         if self.tool_call_counts[sig] >= self.limits.loop_breaker.same_tool_call:
             raise LimitExceeded(
@@ -157,6 +167,8 @@ class LimitTracker:
             self.on_event("tool_start", {"node": node, "tool": name, "args": args})
 
     def after_tool(self, node: str, name: str, args: dict[str, Any], output: str) -> str:
+        if name in WRITE_TOOLS and not output.startswith("ERROR"):
+            self.workspace_version += 1
         cap = self.limits.max_tool_output_chars
         if len(output) > cap:
             output = (
@@ -195,6 +207,7 @@ class LimitTracker:
             "tool_call_counts": dict(self.tool_call_counts),
             "diff_hash_counts": dict(self.diff_hash_counts),
             "error_sigs": list(self.error_sigs),
+            "workspace_version": self.workspace_version,
         }
 
     def restore(self, snap: dict[str, Any] | None) -> None:
@@ -204,3 +217,4 @@ class LimitTracker:
         self.tool_call_counts = Counter(snap.get("tool_call_counts", {}))
         self.diff_hash_counts = Counter(snap.get("diff_hash_counts", {}))
         self.error_sigs = list(snap.get("error_sigs", []))
+        self.workspace_version = int(snap.get("workspace_version", 0))

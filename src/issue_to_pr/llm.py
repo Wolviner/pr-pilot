@@ -108,6 +108,8 @@ class LLMRouter:
             kwargs["base_url"] = self.settings.ollama_base_url
             kwargs.pop("max_tokens")
             kwargs["num_predict"] = self.max_output_tokens
+            if self.cfg.num_ctx:
+                kwargs["num_ctx"] = self.cfg.num_ctx
         return cast(BaseChatModel, init_chat_model(model_id, **kwargs))
 
     def check_capabilities(self) -> None:

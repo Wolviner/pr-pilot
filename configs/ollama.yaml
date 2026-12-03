@@ -1,0 +1,26 @@
+# Provider comparison (M9): everything on a local Ollama model. Costs $0 (priced at zero), so it
+# answers "how far does a small local model get?" rather than "what is cheapest?".
+name: ollama
+models:
+  scope_router: ollama:llama3.2
+  injection_classifier: ollama:llama3.2
+  localize: ollama:llama3.2
+  plan: ollama:llama3.2
+  edit: ollama:llama3.2
+  review: ollama:llama3.2
+  judge: ollama:llama3.2
+temperature: 0.0
+features:
+  reproduce: false
+  self_review: false
+  guardrails: true
+  llm_injection_classifier: true
+max_verify_attempts: 3
+reasoning_effort: null
+# llama3.2 (3B) has no LangChain model profile; tool calling and structured output were checked
+# by hand against the local server (`ollama show llama3.2` lists the tools capability).
+capability_overrides: [ollama:llama3.2]
+# Ollama's default 4096-token window truncates the agent's prompts and tool results.
+num_ctx: 16384
+max_retries: 1
+call_timeout_s: 240
