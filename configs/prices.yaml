@@ -1,0 +1,23 @@
+# USD per 1M tokens (paid tier, text, <=200k context). Verified 2026-12-03 against
+# https://ai.google.dev/gemini-api/docs/pricing. Gemini 3.6/3.8 Flash prices double on 2027-01-01:
+# the `from` entries are applied automatically by date.
+# Unknown models are refused at startup (fail closed) unless listed here.
+models:
+  google_genai:gemini-3.8-flash:
+    - {from: "2000-01-01", input: 0.75, output: 3.75}
+    - {from: "2027-01-01", input: 1.50, output: 7.50}
+  google_genai:gemini-3.6-flash:
+    - {from: "2000-01-01", input: 0.75, output: 3.75}
+    - {from: "2027-01-01", input: 1.50, output: 7.50}
+  google_genai:gemini-3.5-flash-lite:
+    - {from: "2000-01-01", input: 0.30, output: 2.50}
+  google_genai:gemini-3.1-flash-lite:
+    - {from: "2000-01-01", input: 0.25, output: 1.50}
+  google_genai:gemini-3.1-pro-preview:
+    - {from: "2000-01-01", input: 2.00, output: 12.00}
+  # Local models cost nothing in USD.
+  ollama:*:
+    - {from: "2000-01-01", input: 0.0, output: 0.0}
+  # Deterministic fake model used in tests.
+  fake:*:
+    - {from: "2000-01-01", input: 1.0, output: 2.0}

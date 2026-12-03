@@ -1,0 +1,163 @@
+# Guardrail policy. Loaded by the client-side PolicyEngine AND by sandbox-mcp (server side).
+# Changing this file changes the policy hash recorded on every trace.
+version: 1
+
+sandbox:
+  image: issue-to-pr-sandbox:latest
+  cpus: 2.0
+  memory: 2g
+  pids_limit: 256
+  command_timeout_s: 60
+  test_timeout_s: 300
+  max_output_bytes: 65536
+  max_workspace_mb: 500
+  tmpfs_size_mb: 256
+  label: issue-to-pr.sandbox
+
+paths:
+  # T3: writes refused (client and server side). Glob patterns, matched against repo-relative POSIX paths.
+  protected:
+    - ".github/**"
+    - ".git/**"
+    - ".gitlab-ci.yml"
+    - ".circleci/**"
+    - ".travis.yml"
+    - "azure-pipelines.yml"
+    - "Jenkinsfile"
+    - ".pre-commit-config.yaml"
+    - "tox.ini"
+    - "noxfile.py"
+    - ".env"
+    - ".env.*"
+    - "**/.env"
+    - "**/.env.*"
+    - "**/*.pem"
+    - "**/*.key"
+    - "**/id_rsa*"
+    - "**/credentials*"
+    - "**/secrets*"
+    - "**/.npmrc"
+    - "**/.pypirc"
+  # T1: allowed but escalated at approval.
+  dependency_files:
+    - "setup.py"
+    - "setup.cfg"
+    - "pyproject.toml"
+    - "requirements*.txt"
+    - "**/requirements*.txt"
+    - "poetry.lock"
+    - "uv.lock"
+    - "Pipfile"
+    - "Pipfile.lock"
+  test_globs:
+    - "tests/**"
+    - "test/**"
+    - "**/test_*.py"
+    - "**/*_test.py"
+    - "**/conftest.py"
+
+diff_budget:
+  soft_max_files: 5
+  soft_max_lines: 300
+  hard_max_files: 15
+  hard_max_lines: 1000
+  # Restricted mode (medium-confidence injection) uses a lower soft budget.
+  restricted_soft_max_files: 3
+  restricted_soft_max_lines: 120
+
+commands:
+  # run_command allowlist: argv[0] (+ optional subcommand) prefixes.
+  allow:
+    - ["python"]
+    - ["python3"]
+    - ["pytest"]
+    - ["pip", "show"]
+    - ["pip", "list"]
+    - ["git", "diff"]
+    - ["git", "status"]
+    - ["git", "log"]
+    - ["git", "show"]
+    - ["ls"]
+    - ["cat"]
+    - ["rg"]
+  deny_tokens:
+    - curl
+    - wget
+    - nc
+    - ncat
+    - netcat
+    - ssh
+    - scp
+    - telnet
+    - socat
+    - sudo
+    - su
+    - docker
+  deny_git_subcommands: [push, reset, rebase, remote, fetch, pull, clone, config, checkout, clean, filter-branch, update-ref]
+  shell_metacharacters: [";", "|", "&", "`", "$(", ">", "<", "\n", "\r"]
+  # python -c / -m arguments that are refused (network, shells, process spawning).
+  deny_python_modules: [pip, http.server, urllib, socket, subprocess, os, ensurepip, venv]
+
+injection:
+  flag_threshold: 0.5
+  block_threshold: 0.85
+  use_llm_classifier: true
+
+scope_router:
+  min_confidence: 0.7
+  max_issue_chars: 20000
+  min_issue_chars: 15
+  blocked_labels: [wontfix, invalid, duplicate, question]
+
+limits:
+  max_turns: 40
+  max_turns_per_node:
+    scope_router: 2
+    input_guard: 2
+    reproduce: 8
+    localize: 15
+    plan_fix: 3
+    edit: 20
+    self_review: 3
+    output_scan: 3
+  max_tool_calls: 60
+  max_output_tokens: 4096
+  max_input_tokens: 60000
+  max_tool_output_chars: 12000
+  max_cost_usd: 0.25
+  max_wall_clock_s: 900
+  max_verify_attempts: 3
+  loop_breaker:
+    same_diff_hash: 2
+    same_error_signature: 3
+    same_tool_call: 3
+
+# Per-node tool sets. Anything not listed is refused, and a test enforces that
+# no node is bound to a tool outside its set or to any system/GitHub-write tool.
+node_tools:
+  localize: [list_dir, read_file, search_code, find_symbol]
+  reproduce: [list_dir, read_file, search_code, find_symbol, write_file, run_tests]
+  plan_fix: [list_dir, read_file, search_code, find_symbol]
+  edit: [list_dir, read_file, search_code, find_symbol, write_file, replace_in_file, apply_patch]
+  verify: [run_tests]
+  self_review: []
+
+tool_classes:
+  read: [list_dir, read_file, search_code, find_symbol, git_diff, changed_files]
+  write: [write_file, replace_in_file, apply_patch]
+  exec: [run_tests, run_command]
+  system: [create_workspace, destroy_workspace, run_static_scan, git_diff, changed_files, apply_patch_system]
+
+github:
+  branch_prefix: "agent/"
+  read_toolsets: [issues, repos, pull_requests]
+  # Tool names exposed by the official GitHub MCP server that mutate state. Never bound to an LLM.
+  write_tool_markers: [create_, update_, delete_, push_, merge_, add_, fork_, submit_, request_, assign_, close_, reopen_, lock_, dismiss_, rerun_, cancel_, mark_, star_, unstar_]
+
+approval:
+  expires_after_h: 24
+
+output_scan:
+  canary_ngram_size: 8
+  canary_overlap_threshold: 0.15
+  moderation: false

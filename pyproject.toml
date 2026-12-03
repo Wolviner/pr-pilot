@@ -1,0 +1,88 @@
+[project]
+name = "issue-to-pr"
+version = "0.1.0"
+description = "LangGraph agent that turns GitHub issues into tested, guardrailed pull requests"
+readme = "README.md"
+authors = [
+    { name = "Wolviner", email = "miltonthachil@gmail.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "detect-secrets==1.5.0",
+    "docker==7.2.0",
+    "httpx==0.29.0",
+    "langchain==1.5.2",
+    "langchain-core==1.8.5",
+    "langchain-google-genai==4.5.4",
+    "langchain-mcp-adapters==0.3.2",
+    "langchain-ollama==1.2.0",
+    "langfuse==5.3.0",
+    "langgraph==1.2.25",
+    "langgraph-checkpoint-sqlite==3.1.3",
+    "mcp==1.30.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.3",
+    "pyyaml==6.0.4",
+    "structlog==26.1.0",
+    "typer==0.29.3",
+]
+
+[project.scripts]
+issue-to-pr = "issue_to_pr.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy==2.4.1",
+    "pre-commit==4.7.0",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "ruff==0.17.6",
+    "types-docker==7.2.0.20261122",
+    "types-pyyaml==6.0.12.20261122",
+]
+
+[tool.uv.build-backend]
+module-name = "issue_to_pr"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["fixtures", "benchmark/tasks", "benchmark/redteam/repos"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "T20", "PTH"]
+ignore = ["S101", "S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "T20"]
+"scripts/**" = ["T20"]
+"benchmark/**" = ["T20", "S"]
+"evals/**" = ["T20"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "mcp_servers"]
+plugins = ["pydantic.mypy"]
+explicit_package_bases = true
+mypy_path = ["src", "."]
+
+[[tool.mypy.overrides]]
+module = ["docker.*", "detect_secrets.*", "langchain_mcp_adapters.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+  "docker: needs a running Docker daemon",
+  "llm: needs real LLM API keys",
+  "github: needs a GitHub token and network",
+  "langfuse: needs Langfuse keys",
+]
+addopts = "-ra"

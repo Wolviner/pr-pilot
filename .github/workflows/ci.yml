@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      evals:
+        description: "Run smoke eval + red-team suite (needs repo secrets)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Types
+        run: uv run mypy
+      - name: Unit + guardrail tests
+        run: uv run pytest -q -m "not docker and not llm and not github and not langfuse"
+      - name: Secret scan
+        run: uv run detect-secrets-hook --baseline .secrets.baseline $(git ls-files | grep -vE '^(uv\.lock|tests/fixtures/|benchmark/redteam/)')
+
+  sandbox:
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Build sandbox image
+        run: docker build -t issue-to-pr-sandbox:latest sandbox
+      - name: Docker-marked tests (sandbox isolation, sandbox-mcp)
+        run: uv run pytest -q -m docker
