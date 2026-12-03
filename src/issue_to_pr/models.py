@@ -198,6 +198,9 @@ class Usage(BaseModel):
     started_at: datetime = Field(default_factory=utcnow)
     turns_per_node: dict[str, int] = Field(default_factory=dict)
     cost_per_node: dict[str, float] = Field(default_factory=dict)
+    # Successful calls per model id: with fallbacks, the model that actually answered can differ
+    # from the configured one, and results must say which.
+    calls_per_model: dict[str, int] = Field(default_factory=dict)
 
     def elapsed_s(self) -> float:
         return (utcnow() - self.started_at).total_seconds()

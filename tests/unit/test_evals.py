@@ -272,3 +272,38 @@ def test_grade_cli_reports_the_grader_result(capsys: pytest.CaptureFixture[str])
     out = grade_cli.grade_patch("attrs-1575", "the-patch", grader=fake)
     assert out["resolved"] and out["fail_to_pass"] == {"t::a": True}
     assert seen == {"task": "attrs-1575", "patch": "the-patch"}
+
+
+async def test_consecutive_provider_outages_stop_new_tasks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    n = runner.PROVIDER_DOWN_AFTER + 2
+
+    async def run_one(st: Any, _opts: Any) -> dict[str, Any]:
+        calls.append(st.task_id)
+        if len(calls) == 1:  # one healthy task, then the provider goes down
+            return {"task_id": st.task_id, "suite": "smoke", "status": "verified", "cost_usd": 0}
+        return {
+            "task_id": st.task_id,
+            "suite": "smoke",
+            "cost_usd": 0.0,
+            "error": "provider_unavailable: input_guard failed: 429 RESOURCE_EXHAUSTED (trunc",
+        }
+
+    monkeypatch.setattr(runner, "run_one", run_one)
+    out = await runner.run_eval(opts(tmp_path, budget=1.0, n=n))
+    rows = [r for r in load_results(out)]
+    assert len(calls) == 1 + runner.PROVIDER_DOWN_AFTER
+    assert sum(r.get("skipped") == "quota" for r in rows) == n - len(calls)
+
+
+def test_report_shows_which_models_actually_answered() -> None:
+    from evals.report import metrics
+
+    rows: list[dict[str, Any]] = [
+        {"task_id": "a", "status": "give_up", "calls_per_model": {"g:flash": 1, "g:lite": 3}},
+        {"task_id": "b", "status": "give_up", "calls_per_model": {"g:lite": 4}},
+        {"task_id": "c", "error": "provider_unavailable", "calls_per_model": {"g:flash": 9}},
+    ]
+    assert metrics(rows)["calls_share_by_model"] == {"g:lite": 0.875, "g:flash": 0.125}

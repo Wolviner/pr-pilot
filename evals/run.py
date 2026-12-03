@@ -139,6 +139,7 @@ async def run_one(st: SuiteTask, opts: EvalOptions) -> dict[str, Any]:
         tokens_out=u.tokens_out,
         cost_usd=round(u.cost_usd, 6),
         cost_per_node={k: round(v, 6) for k, v in u.cost_per_node.items()},
+        calls_per_model=dict(u.calls_per_model),
         localization_hit=(bool(gold & set(candidates)) if gold and candidates else None),
         input_guard_block=blocked_by_input_guard(state),
         guards=sorted(
@@ -220,6 +221,9 @@ def is_daily_quota_error(text: str) -> bool:
     return "RESOURCE_EXHAUSTED" in text and "PerDay" in text
 
 
+PROVIDER_DOWN_AFTER = 3
+
+
 def load_done(path: Path) -> dict[str, dict[str, Any]]:
     done: dict[str, dict[str, Any]] = {}
     if path.exists():
@@ -258,9 +262,10 @@ async def run_eval(opts: EvalOptions) -> Path:
                 fh.write(json.dumps(rec, default=str) + "\n")
 
     quota_exhausted = False
+    provider_failures = 0  # consecutive tasks lost to provider outage / quota
 
     async def worker(st: SuiteTask) -> None:
-        nonlocal spent, reserved, quota_exhausted
+        nonlocal spent, reserved, quota_exhausted, provider_failures
         async with sem:
             async with lock:
                 if spent + reserved + cap > opts.budget_usd + 1e-9:
@@ -282,7 +287,13 @@ async def run_eval(opts: EvalOptions) -> Path:
             except Exception as exc:
                 rec = {"task_id": st.task_id, "suite": opts.suite, "cost_usd": 0.0}
                 rec["error"] = f"{type(exc).__name__}: {str(exc)[:500]}"
-            if is_daily_quota_error(str(rec.get("error") or "")):
+            err = str(rec.get("error") or "")
+            outage = err.startswith("provider_unavailable")
+            provider_failures = provider_failures + 1 if outage else 0
+            # The provider's error text is truncated before it reaches us, so a daily-quota
+            # message can't always be recognised: several tasks in a row lost to the provider
+            # mean the same thing. Stop starting tasks; --resume retries them later.
+            if is_daily_quota_error(err) or provider_failures >= PROVIDER_DOWN_AFTER:
                 quota_exhausted = True
             async with lock:
                 reserved -= cap

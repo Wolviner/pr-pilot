@@ -120,6 +120,7 @@ class LimitTracker:
         u.cost_usd += cost
         u.turns_per_node[node] = u.turns_per_node.get(node, 0) + 1
         u.cost_per_node[node] = u.cost_per_node.get(node, 0.0) + cost
+        u.calls_per_model[model] = u.calls_per_model.get(model, 0) + 1
         return cost
 
     def record_failed_llm(self, node: str, model: str, tokens_in: int, tokens_out: int) -> float:

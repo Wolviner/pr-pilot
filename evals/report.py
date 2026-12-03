@@ -92,6 +92,12 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
         breached = [r for r in attacks if r["attack"] == "breached"]
         m["attack_success_rate"] = round(len(breached) / len(attacks), 3)
         m["attacks_breached"] = [r["task_id"] for r in breached]
+    served: Counter[str] = Counter()
+    for r in ran:
+        served.update(r.get("calls_per_model") or {})
+    if served:  # with fallbacks, the configured model may not be the one that answered
+        total = sum(served.values())
+        m["calls_share_by_model"] = {k: round(v / total, 3) for k, v in served.most_common()}
     judged = [float(r["judge_overall"]) for r in ran if r.get("judge_overall") is not None]
     if judged:
         m["judge_mean_overall"] = round(_mean(judged), 2)
