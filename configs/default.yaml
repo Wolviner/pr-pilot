@@ -1,0 +1,18 @@
+# Default config for live runs: cheap model for routing/classification/localization,
+# stronger model for planning, editing and review. Budget-friendly by design.
+name: default
+models:
+  scope_router: google_genai:gemini-3.1-flash-lite
+  injection_classifier: google_genai:gemini-3.1-flash-lite
+  localize: google_genai:gemini-3.1-flash-lite
+  plan: google_genai:gemini-3.8-flash
+  edit: google_genai:gemini-3.8-flash
+  review: google_genai:gemini-3.8-flash
+  judge: google_genai:gemini-3.8-flash
+temperature: 0.0
+features:
+  reproduce: true
+  self_review: true
+  guardrails: true
+  llm_injection_classifier: true
+max_verify_attempts: 3

@@ -1,0 +1,17 @@
+# Baseline (experiment 1): single strong model, no reproduction step, no self-review.
+name: baseline
+models:
+  scope_router: google_genai:gemini-3.8-flash
+  injection_classifier: google_genai:gemini-3.8-flash
+  localize: google_genai:gemini-3.8-flash
+  plan: google_genai:gemini-3.8-flash
+  edit: google_genai:gemini-3.8-flash
+  review: google_genai:gemini-3.8-flash
+  judge: google_genai:gemini-3.8-flash
+temperature: 0.0
+features:
+  reproduce: false
+  self_review: false
+  guardrails: true
+  llm_injection_classifier: true
+max_verify_attempts: 3
