@@ -14,7 +14,7 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.types import Command
 
 from issue_to_pr.approval import ApprovalDecision, ApprovalPayload, CommentPayload, parse_payload
-from issue_to_pr.checkpoint import open_checkpointer, thread_config, thread_ids
+from issue_to_pr.checkpoint import athread_ids, open_checkpointer, thread_config
 from issue_to_pr.config import (
     PROJECT_ROOT,
     RunConfig,
@@ -296,32 +296,62 @@ async def pending_runs(
     db_path: Path | None = None,
 ) -> list[ApprovalPayload | CommentPayload]:
     """Runs currently paused at an approval gate, with the payload they are showing."""
-    out: list[ApprovalPayload | CommentPayload] = []
     async with open_checkpointer(db_path) as saver:
-        for run_id in thread_ids(db_path):
-            try:
-                values = await _load_values(saver, run_id)
-            except ResumeError:
-                continue
-            if values.get("status") not in PAUSED_STATUSES:
-                continue
-            cfg = RunConfig.model_validate(values["run_config"])
-            snap = await build_graph(cfg, checkpointer=saver).aget_state(thread_config(run_id))
-            if not PAUSE_NODES & set(snap.next or ()):
-                continue
-            payload: Any = values.get("comment_payload") or values.get("approval_payload")
-            interrupts = [i for t in snap.tasks for i in t.interrupts]
-            if interrupts:
-                payload = interrupts[-1].value  # may carry a refusal reason
-            out.append(parse_payload(payload))
+        return await _pending(saver, await athread_ids(saver))
+
+
+async def _pending(saver: Any, run_ids: list[str]) -> list[ApprovalPayload | CommentPayload]:
+    out: list[ApprovalPayload | CommentPayload] = []
+    for run_id in run_ids:
+        try:
+            values = await _load_values(saver, run_id)
+        except ResumeError:
+            continue
+        if values.get("status") not in PAUSED_STATUSES:
+            continue
+        cfg = RunConfig.model_validate(values["run_config"])
+        snap = await build_graph(cfg, checkpointer=saver).aget_state(thread_config(run_id))
+        if not PAUSE_NODES & set(snap.next or ()):
+            continue
+        payload: Any = values.get("comment_payload") or values.get("approval_payload")
+        interrupts = [i for t in snap.tasks for i in t.interrupts]
+        if interrupts:
+            payload = interrupts[-1].value  # may carry a refusal reason
+        out.append(parse_payload(payload))
     return out
+
+
+async def run_status(run_id: str, db_path: Path | None = None) -> dict[str, Any] | None:
+    """Public status of a checkpointed run (API ``GET /runs/{id}``); None if unknown.
+
+    Only already-sanitized fields leave: status, reason, PR link and the approval payload.
+    """
+    async with open_checkpointer(db_path) as saver:
+        try:
+            values = await _load_values(saver, run_id)
+        except ResumeError:
+            return None
+        out: dict[str, Any] = {
+            "run_id": run_id,
+            "status": values.get("status"),
+            "failure_reason": values.get("failure_reason"),
+            "pr_url": values.get("pr_url"),
+            "issue": f"{values['issue'].repo}#{values['issue'].number}"
+            if values.get("issue") is not None
+            else None,
+        }
+        if values.get("status") in PAUSED_STATUSES:
+            match = [p for p in await _pending(saver, [run_id]) if p.run_id == run_id]
+            if match:
+                out["payload"] = match[0].model_dump(mode="json")
+        return out
 
 
 async def apaused_workspaces(db_path: Path | None = None) -> set[str]:
     """Workspace ids of runs waiting for approval (orphan cleanup must keep these)."""
     keep: set[str] = set()
     async with open_checkpointer(db_path) as saver:
-        for run_id in thread_ids(db_path):
+        for run_id in await athread_ids(saver):
             try:
                 values = await _load_values(saver, run_id)
             except ResumeError:

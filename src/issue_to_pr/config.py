@@ -50,8 +50,27 @@ class Settings(BaseSettings):
     langfuse_base_url: str = "https://cloud.langfuse.com"
     github_webhook_secret: SecretStr | None = None
     approval_reviewer: str | None = None
+    # --- service (M10) ---
+    # Bearer token for every API endpoint except the (HMAC-signed) webhook. Unset = the API
+    # refuses to start (fail closed).
+    api_token: SecretStr | None = None
+    # Gradio approval UI login. Unset = the UI refuses to start.
+    ui_username: str | None = None
+    ui_password: SecretStr | None = None
+    api_url: str = "http://127.0.0.1:8000"  # where the UI reaches the API
+    webhook_label: str = "agent-fix"
+    # Optional extra filter: only these GitHub logins may trigger runs by labelling.
+    webhook_allowed_senders: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # postgresql://... = Postgres checkpoints (docker-compose); unset = local SQLite file.
+    checkpoint_db_url: SecretStr | None = None
+    # Remote sandbox-mcp (streamable HTTP). Unset = spawn it locally over stdio.
+    sandbox_mcp_url: str | None = None
+    sandbox_mcp_token: SecretStr | None = None  # bearer token for the HTTP transport
+    sandbox_mcp_system_token: SecretStr | None = None  # shared system-tool token (HTTP only)
+    # Run the GitHub MCP server binary directly (container image) instead of `docker run`.
+    github_mcp_command: str | None = None
 
-    @field_validator("allowed_pr_repos", mode="before")
+    @field_validator("allowed_pr_repos", "webhook_allowed_senders", mode="before")
     @classmethod
     def _split_repos(cls, value: Any) -> list[str]:
         if value is None or value == "":

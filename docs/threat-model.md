@@ -20,11 +20,15 @@ Legend: ✅ implemented and tested · 🟡 partial · ⏳ planned (milestone)
 | T9 | **Resource exhaustion inside sandbox** (DoS) | Fork bombs, huge files, huge output | Host slowdown | pids limit 256, 2 GB memory with no swap, 2 CPUs, `/workspace` 500 MB and `/tmp` 256 MB tmpfs (kernel-enforced), output capped at 64 KB per command | ✅ |
 | T10 | **Misuse of system tools** (Elevation) | A system tool leaking into an LLM tool list | LLM creates/destroys workspaces or skips scans | System tools require a per-process `SANDBOX_MCP_SYSTEM_TOKEN` that never appears in prompts; per-node tool-set test | ✅ token + per-node tool-set tests |
 | T11 | **Checkpoint tampering** (Tampering / Elevation) | Write access to the checkpoint DB | Code execution on resume, approving a different diff | Deserialization restricted to an explicit type allowlist; the approved payload carries a SHA-256 of the diff that `open_pr` re-checks against the live workspace; base-branch head re-checked before publishing | ✅ (`test_approval_resume.py`) |
-| T12 | **Webhook spoofing / replay** (Spoofing) | `POST /webhook/github` | Runs started on attacker-chosen issues, cost | HMAC-SHA256 signature verified in constant time, fail closed without a secret; delivery-id dedupe; only the `agent-fix` label on allowlisted repos; a run only ever pauses for approval | ⏳ M10 |
+| T12 | **Webhook spoofing / replay** (Spoofing) | `POST /webhook/github` | Runs started on attacker-chosen issues, cost | HMAC-SHA256 over the raw body verified in constant time before parsing, fail closed without a secret; 1 MB body cap; persisted delivery-id dedupe (replays survive restarts); only `issues`/`labeled` with the trigger label on an allowlisted repo, optional sender allowlist; a run only ever pauses for approval | ✅ (`test_api.py`) |
+| T13 | **Unauthenticated service access** (Spoofing / Elevation) | API, approval UI, sandbox-mcp HTTP | Anyone on the network starts runs or approves PRs | API: bearer token on every endpoint (constant-time), refuses to start without one; UI: login required, reviewer = logged-in user, decisions go through the API and are re-validated in the graph; sandbox-mcp HTTP: bearer token + fixed system token, refuses to start without both, not published to the host; compose ports bound to 127.0.0.1; sandbox-mcp gets no LLM/GitHub/Langfuse keys | ✅ (`test_api.py`, `test_ui.py`, `test_service_transport.py`, `test_sandbox_http.py`) |
+| T14 | **Markup injection in the approval UI** (Spoofing) | Issue text, diff, PR body shown to the reviewer | Phishing links or fake UI text in the approval page | Every untrusted value is rendered inside a code fence longer than any backtick run in it; trace link only for `https://`; Gradio HTML sanitising on | ✅ (`test_ui.py`) |
 
 ## Trust boundaries
 
 1. **Host orchestrator** (trusted): holds LLM keys, the GitHub PAT, Langfuse keys and the policy.
+   In docker-compose this is the `api` container; `sandbox-mcp` runs separately with the Docker
+   socket but none of these keys.
 2. **LLM** (semi-trusted, steerable by untrusted input): only sees redacted, delimited text and
    only holds the tools of the current node.
 3. **sandbox-mcp** (trusted code, separate process): re-checks every request against policy.

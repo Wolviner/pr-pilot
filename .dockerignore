@@ -1,0 +1,17 @@
+# Never send secrets or local state into an image build context.
+.env
+.env.*
+!.env.example
+.git
+.venv
+runs
+benchmark
+evals/results
+fixtures
+tests
+**/__pycache__
+**/*.sqlite
+*.db
+.mypy_cache
+.ruff_cache
+.pytest_cache

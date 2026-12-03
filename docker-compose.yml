@@ -1,0 +1,104 @@
+# issue-to-pr service: api + approval ui + Postgres checkpoints + sandbox-mcp (streamable HTTP).
+#
+#   docker compose build        # also builds the hardened sandbox image
+#   docker compose up -d
+#
+# Every secret comes from .env (never committed). Each container gets ONLY what it needs:
+# sandbox-mcp gets no LLM / GitHub / Langfuse keys at all, and the ui gets no GitHub token.
+# Published ports bind to 127.0.0.1 only; expose the webhook through a tunnel (see README).
+
+name: issue-to-pr
+
+services:
+  postgres:
+    image: postgres:17.7-alpine
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_DB: agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d agent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+    restart: unless-stopped
+
+  # Builds the hardened sandbox image the sandbox-mcp server starts containers from.
+  sandbox-image:
+    image: issue-to-pr-sandbox:latest
+    build: ./sandbox
+    entrypoint: ["true"]
+    restart: "no"
+    network_mode: none
+
+  sandbox-mcp:
+    build: .
+    image: issue-to-pr-service:latest
+    command:
+      ["python", "-m", "mcp_servers.sandbox_mcp", "--transport", "streamable-http",
+       "--host", "0.0.0.0", "--port", "8765"]
+    # Needs the Docker socket to create sandbox containers (they are siblings on the host
+    # daemon and get the same hardening as locally). Root only for socket access; this
+    # container holds no LLM, GitHub or Langfuse secrets and is not published to the host.
+    user: root
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      SANDBOX_MCP_TOKEN: ${SANDBOX_MCP_TOKEN:?set SANDBOX_MCP_TOKEN in .env}
+      SANDBOX_MCP_SYSTEM_TOKEN: ${SANDBOX_MCP_SYSTEM_TOKEN:?set SANDBOX_MCP_SYSTEM_TOKEN in .env}
+    depends_on:
+      sandbox-image:
+        condition: service_completed_successfully
+    networks: [internal]
+    restart: unless-stopped
+
+  api:
+    image: issue-to-pr-service:latest
+    depends_on:
+      postgres:
+        condition: service_healthy
+      sandbox-mcp:
+        condition: service_started
+    env_file: .env
+    environment:
+      CHECKPOINT_DB_URL: postgresql://agent:${POSTGRES_PASSWORD}@postgres:5432/agent
+      SANDBOX_MCP_URL: http://sandbox-mcp:8765/mcp
+      GITHUB_MCP_COMMAND: /usr/local/bin/github-mcp-server
+    volumes:
+      - runs:/app/runs
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+    restart: unless-stopped
+
+  ui:
+    image: issue-to-pr-service:latest
+    command: ["python", "-m", "issue_to_pr.ui", "--host", "0.0.0.0", "--port", "7860"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:8000
+      API_TOKEN: ${API_TOKEN:?set API_TOKEN in .env}
+      UI_USERNAME: ${UI_USERNAME:?set UI_USERNAME in .env}
+      UI_PASSWORD: ${UI_PASSWORD:?set UI_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:7860:7860"
+    networks: [internal]
+    restart: unless-stopped
+
+networks:
+  internal: {}
+
+volumes:
+  pgdata: {}
+  runs: {}
