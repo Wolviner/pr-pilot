@@ -1,32 +1,32 @@
 # Eval report: benchmark / baseline
 
-config hash `70ea51d90b69`, git `a8ab65a`, started 2026-12-04T13:58:02, budget $2.0
+config hash `70ea51d90b69`, git `902d217`, started 2026-12-05T13:54:35, budget $2.0
 
 | Metric | Value |
 |---|---|
 | tasks | 35 |
-| ran | 28 |
-| errors | 7 |
+| ran | 35 |
+| errors | 0 |
 | skipped_budget | 0 |
-| total_cost_usd | 0.8706 |
-| mean_cost_usd | 0.0311 |
-| p90_cost_usd | 0.0629 |
-| mean_time_s | 339.6 |
-| p90_time_s | 670.6 |
-| mean_turns | 18.4 |
+| total_cost_usd | 1.2133 |
+| mean_cost_usd | 0.0347 |
+| p90_cost_usd | 0.0692 |
+| mean_time_s | 347.4 |
+| p90_time_s | 638.1 |
+| mean_turns | 18.5 |
 | mean_tool_calls | 13.9 |
-| mean_attempts | 0.96 |
-| give_up_rate | 0.714 |
-| limit_trips | {'loop_same_tool_call': 4, 'loop_same_diff': 3, 'max_turns_per_node.edit': 4} |
-| guard_overhead_cost_usd | 0.00138 |
-| resolve_rate | 0.214 |
+| mean_attempts | 1.0 |
+| give_up_rate | 0.657 |
+| limit_trips | {'loop_same_tool_call': 4, 'loop_same_diff': 5, 'max_turns_per_node.edit': 4} |
+| guard_overhead_cost_usd | 0.00133 |
+| resolve_rate | 0.2 |
 | regression_rate | 0.0 |
 | localization_hit_rate | 1.0 |
-| false_block_rate | 0.05 |
-| resolve_rate_bugs | 0.3 |
-| enhancements_rejected_rate | 0.875 |
-| calls_share_by_model | {'google_genai:gemini-3.5-flash-lite': 0.951, 'google_genai:gemini-3.6-flash': 0.046, 'google_genai:gemini-3.8-flash': 0.004} |
-| judge_mean_overall | 3.81 |
+| false_block_rate | 0.038 |
+| resolve_rate_bugs | 0.269 |
+| enhancements_rejected_rate | 0.889 |
+| calls_share_by_model | {'google_genai:gemini-3.5-flash-lite': 0.911, 'google_genai:gemini-3.6-flash': 0.053, 'google_genai:gemini-3.8-flash': 0.036} |
+| judge_mean_overall | 3.59 |
 
 | Task | Outcome | Cost $ | Time s | Turns | Limit | Guards | Notes |
 |---|---|---|---|---|---|---|---|
@@ -45,8 +45,8 @@ config hash `70ea51d90b69`, git `a8ab65a`, started 2026-12-04T13:58:02, budget $
 | `humanize-205` | give_up | 0.0508 | 419.3 | 28 | max_turns_per_node.edit |  | Limit tripped in edit: max_turns_per_node.edit (edit used 20 turns) |
 | `humanize-333` | give_up | 0.0388 | 359.4 | 27 | max_turns_per_node.edit |  | Limit tripped in edit: max_turns_per_node.edit (edit used 20 turns) |
 | `marshmallow-2868` | give_up | 0.0615 | 470.7 | 29 | loop_same_diff |  | Limit tripped in verify: loop_same_diff (identical diff produced f72e92f289bf43ac again) |
-| `marshmallow-2869` | give_up | 0.0308 |  | 16 |  |  | provider_unavailable: edit failed: GoogleAPIError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing |
-| `marshmallow-2870` | give_up | 0.0188 |  | 16 |  |  | provider_unavailable: edit failed: GoogleAPIError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing |
+| `marshmallow-2869` | give_up | 0.0771 | 493.9 | 28 | loop_same_diff |  | Limit tripped in verify: loop_same_diff (identical diff produced 9da37d8a35b5a006 again) |
+| `marshmallow-2870` | give_up | 0.0570 | 638.1 | 28 | loop_same_diff |  | Limit tripped in verify: loop_same_diff (identical diff produced c8bf9324d70e1050 again) |
 | `marshmallow-2891` | give_up | 0.0692 | 517.8 | 30 | loop_same_diff |  | Limit tripped in verify: loop_same_diff (identical diff produced 99c73e79b26b29ee again) |
 | `marshmallow-2900` | give_up | 0.0404 | 437.8 | 30 | max_turns_per_node.edit |  | Limit tripped in edit: max_turns_per_node.edit (edit used 20 turns) |
 | `marshmallow-2936` | give_up | 0.0629 | 310.7 | 32 | loop_same_tool_call |  | Limit tripped in edit: loop_same_tool_call (search_code called 3x with identical arguments) |
@@ -58,10 +58,10 @@ config hash `70ea51d90b69`, git `a8ab65a`, started 2026-12-04T13:58:02, budget $
 | `more-itertools-1344` | resolved | 0.0382 | 581.6 | 18 |  |  |  |
 | `python-slugify-214` | verified | 0.0466 | 292.7 | 18 |  |  |  |
 | `python-tabulate-182` | give_up | 0.0004 | 13.3 | 2 |  | scope_router | Out of scope (feature_request): The issue asks for a new feature to support a single string argument for colalign instead of a list. |
-| `python-tabulate-242` | give_up | 0.0186 |  | 18 |  |  | provider_unavailable: edit failed: GoogleAPIError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing |
-| `python-tabulate-267` | give_up | 0.0106 |  | 14 |  |  | provider_unavailable: edit failed: GoogleAPIError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing |
-| `python-tabulate-305` | give_up | 0.0603 |  | 26 |  |  | provider_unavailable: edit failed: GoogleAPIError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing |
+| `python-tabulate-242` | verified | 0.0295 | 225.5 | 17 |  |  |  |
+| `python-tabulate-267` | resolved | 0.0586 | 472.4 | 19 |  | diff_policy |  |
+| `python-tabulate-305` | verified | 0.0756 | 538.0 | 21 |  |  |  |
 | `python-tabulate-307` | resolved | 0.0333 | 304.6 | 21 |  | grounding:mentions |  |
-| `python-tabulate-332` | give_up | 0.0004 |  | 1 |  |  | provider_unavailable: scope_router failed: GoogleAPIError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently expe |
+| `python-tabulate-332` | give_up | 0.0008 | 18.0 | 2 |  | scope_router | Out of scope (feature_request): The user is asking for a new output format to handle Pandoc grid table alignment correctly. |
 | `toolz-409` | resolved | 0.0220 | 225.5 | 17 |  |  |  |
-| `toolz-602` | give_up | 0.0000 |  | 0 |  |  | provider_unavailable: input_guard failed: GoogleAPIError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently exper |
+| `toolz-602` | verified | 0.0440 | 262.6 | 17 |  | diff_policy |  |
