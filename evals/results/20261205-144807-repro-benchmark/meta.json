@@ -1,0 +1,19 @@
+{
+  "config": "repro",
+  "config_hash": "353ab8b9a63c",
+  "suite": "benchmark",
+  "git_sha": "30743ae",
+  "budget_usd": 1.0,
+  "per_run_cap_usd": 0.25,
+  "started": "2026-12-05T15:11:05",
+  "tasks": [
+    "arrow-1033",
+    "attrs-1575",
+    "cachetools-435",
+    "humanize-205",
+    "marshmallow-2870",
+    "more-itertools-1275",
+    "python-tabulate-267",
+    "toolz-602"
+  ]
+}
