@@ -1,0 +1,19 @@
+{
+  "config": "lite",
+  "config_hash": "3d5f7b767234",
+  "suite": "benchmark",
+  "git_sha": "16b3e8c",
+  "budget_usd": 1.0,
+  "per_run_cap_usd": 0.25,
+  "started": "2026-12-08T18:30:28",
+  "tasks": [
+    "arrow-1033",
+    "attrs-1575",
+    "cachetools-435",
+    "humanize-205",
+    "marshmallow-2870",
+    "more-itertools-1275",
+    "python-tabulate-267",
+    "toolz-602"
+  ]
+}
