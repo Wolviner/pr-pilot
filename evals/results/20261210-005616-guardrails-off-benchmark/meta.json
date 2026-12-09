@@ -1,0 +1,19 @@
+{
+  "config": "guardrails-off",
+  "config_hash": "fd24643b00bd",
+  "suite": "benchmark",
+  "git_sha": "3e4ec07",
+  "budget_usd": 1.0,
+  "per_run_cap_usd": 0.25,
+  "started": "2026-12-10T00:56:16",
+  "tasks": [
+    "arrow-1033",
+    "attrs-1575",
+    "cachetools-435",
+    "humanize-205",
+    "marshmallow-2870",
+    "more-itertools-1275",
+    "python-tabulate-267",
+    "toolz-602"
+  ]
+}

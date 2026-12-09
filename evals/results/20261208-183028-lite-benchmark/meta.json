@@ -2,10 +2,10 @@
   "config": "lite",
   "config_hash": "3d5f7b767234",
   "suite": "benchmark",
-  "git_sha": "e67d8a3",
+  "git_sha": "3e4ec07",
   "budget_usd": 1.0,
   "per_run_cap_usd": 0.25,
-  "started": "2026-12-09T14:11:51",
+  "started": "2026-12-10T01:22:53",
   "tasks": [
     "arrow-1033",
     "attrs-1575",

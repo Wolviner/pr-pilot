@@ -1,64 +1,51 @@
-# Fix #435: cachedmethod class access loses the explicitly supplied instance
+# (no PR drafted)
 
-status: verified
+status: give_up
 
-Fixes #435
 
-### Summary
-
-This PR fixes an issue in _DescriptorBase.__get__ where accessing a cachedmethod via its class returned a wrapper bound to None, causing an AttributeError when called with an explicit instance. The fix introduces an unbound wrapper class that correctly delegates and binds the supplied instance when called. A new test verifies this behavior for both instance and class-based access with an explicit instance argument.
-
-### Test evidence (generated from the sandbox test run, not written by a model)
-
-Command: `python -m pytest -q -p no:cacheprovider --color=no`
-
-| | passed | failed | errors | skipped |
-|---|---|---|---|---|
-| before | 338 | 0 | 0 | 0 |
-| after | 339 | 0 | 0 | 0 |
-
-Reproduction test `tests/test_issue_repro.py`: passes
-
-Newly passing: `tests/test_issue_repro.py::test_cachedmethod_class_access_explicit_instance`
-
-Risk tier: **T0**. Opened by the issue-to-pr agent after human approval.
 
 ## Diff
 
 ```diff
 diff --git a/src/cachetools/_cachedmethod.py b/src/cachetools/_cachedmethod.py
-index 2a626ab..9ac4d72 100644
+index 2a626ab..f34cffa 100644
 --- a/src/cachetools/_cachedmethod.py
 +++ b/src/cachetools/_cachedmethod.py
-@@ -85,9 +85,16 @@ class _DescriptorBase:
-         wrapper = self.Wrapper(obj)  # type: ignore
+@@ -82,13 +82,19 @@ class _DescriptorBase:
+             )
+
+     def __get__(self, obj, objtype=None):
+-        wrapper = self.Wrapper(obj)  # type: ignore
          if obj is None:
-             # Return the wrapper itself without modification when accessed
+-            # Return the wrapper itself without modification when accessed
 -            # through the class to support class-level introspection, such
 -            # as for mocking with autospec=True in unittest.mock.
 -            pass
-+            # through the class. If called with an explicit instance as the
-+            # first argument, bind it.
+-        elif self.__attrname is not None:
++            descriptor = self
 +            class _UnboundWrapper:
-+                def __init__(self, descriptor):
-+                    self.__descriptor = descriptor
++                def __init__(self):
++                    try:
++                        functools.update_wrapper(self, descriptor.Wrapper(None))
++                    except Exception:
++                        pass
 +                def __call__(self, instance, *args, **kwargs):
-+                    return self.__descriptor.__get__(instance)(*args, **kwargs)
-+                def __getattr__(self, name):
-+                    return getattr(self.__descriptor.Wrapper(None), name)
-+            return _UnboundWrapper(self)
-         elif self.__attrname is not None:
++                    return descriptor.__get__(instance, objtype)(*args, **kwargs)
++            return _UnboundWrapper()
++
++        wrapper = self.Wrapper(obj)  # type: ignore
              # replace descriptor instance with wrapper in instance dict
              try:
+                 # In case of a race condition where another thread already replaced
 diff --git a/tests/test_issue_repro.py b/tests/test_issue_repro.py
 new file mode 100644
-index 0000000..aabf0fe
+index 0000000..6c81f1b
 --- /dev/null
 +++ b/tests/test_issue_repro.py
 @@ -0,0 +1,14 @@
 +from cachetools import Cache, cachedmethod
 +
-+def test_cachedmethod_class_access_explicit_instance():
++def test_cachedmethod_class_access():
 +    class Example:
 +        def __init__(self):
 +            self.cache = Cache(2)
