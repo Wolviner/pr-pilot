@@ -2,10 +2,10 @@
   "config": "retries1",
   "config_hash": "b11b71104f9a",
   "suite": "benchmark",
-  "git_sha": "16b3e8c",
+  "git_sha": "e67d8a3",
   "budget_usd": 1.0,
   "per_run_cap_usd": 0.25,
-  "started": "2026-12-08T18:19:07",
+  "started": "2026-12-09T13:55:18",
   "tasks": [
     "arrow-1033",
     "attrs-1575",
