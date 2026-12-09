@@ -24,6 +24,7 @@
   "gold_patch_path": "gold.patch",
   "test_patch_path": "tests.patch",
   "difficulty": "medium",
+  "issue_kind": "enhancement",
   "license": "Apache-2.0",
   "source_url": "https://github.com/arrow-py/arrow/pull/1222"
 }

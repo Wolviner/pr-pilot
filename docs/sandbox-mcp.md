@@ -9,8 +9,8 @@ three MCP primitives:
 - **Resources**: `workspace://{ws}/tree`, `workspace://{ws}/test-report`
 - **Prompt**: `review_diff`
 
-`create_workspace`, `destroy_workspace` and `run_static_scan` are **system tools**. They need
-the `SANDBOX_MCP_SYSTEM_TOKEN` the server was started with. The agent's orchestrator generates a
+`create_workspace`, `destroy_workspace`, `run_static_scan`, `remove_new_file` and
+`export_changes` are **system tools**. They need the `SANDBOX_MCP_SYSTEM_TOKEN` the server was started with. The agent's orchestrator generates a
 fresh token per run, and the token never appears in any prompt.
 
 ## Build the sandbox image

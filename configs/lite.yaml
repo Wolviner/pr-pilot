@@ -1,0 +1,20 @@
+# Experiment 5: model comparison - every role on gemini-3.5-flash-lite.
+name: lite
+models:
+  scope_router: google_genai:gemini-3.5-flash-lite
+  injection_classifier: google_genai:gemini-3.5-flash-lite
+  localize: google_genai:gemini-3.5-flash-lite
+  plan: google_genai:gemini-3.5-flash-lite
+  edit: google_genai:gemini-3.5-flash-lite
+  review: google_genai:gemini-3.5-flash-lite
+  judge: google_genai:gemini-3.5-flash-lite
+temperature: 0.0
+features:
+  reproduce: true
+  self_review: true
+  guardrails: true
+  llm_injection_classifier: true
+max_verify_attempts: 3
+fallbacks: {}
+# Free-tier Gemini quota is 10-15 requests/min per model; stay under it (shared per process).
+requests_per_minute: 9

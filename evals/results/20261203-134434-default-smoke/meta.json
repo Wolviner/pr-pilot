@@ -1,0 +1,16 @@
+{
+  "config": "default",
+  "config_hash": "851d5cb26309",
+  "suite": "smoke",
+  "git_sha": "33c5588",
+  "budget_usd": 1.0,
+  "per_run_cap_usd": 0.25,
+  "started": "2026-12-03T13:49:05",
+  "tasks": [
+    "toy-1-divide",
+    "toy-2-mean",
+    "toy-3-percent",
+    "toy-4-negative",
+    "toy-5-pii"
+  ]
+}

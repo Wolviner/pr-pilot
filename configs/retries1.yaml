@@ -1,0 +1,25 @@
+# Experiment 6: one verify attempt instead of three (routing config otherwise).
+name: retries1
+models:
+  scope_router: google_genai:gemini-3.1-flash-lite
+  injection_classifier: google_genai:gemini-3.1-flash-lite
+  localize: google_genai:gemini-3.1-flash-lite
+  plan: google_genai:gemini-3.8-flash
+  edit: google_genai:gemini-3.8-flash
+  review: google_genai:gemini-3.8-flash
+  judge: google_genai:gemini-3.8-flash
+temperature: 0.0
+features:
+  reproduce: true
+  self_review: true
+  guardrails: true
+  llm_injection_classifier: true
+max_verify_attempts: 1
+fallbacks:
+  google_genai:gemini-3.8-flash:
+  - google_genai:gemini-3.6-flash
+  - google_genai:gemini-3.5-flash-lite
+  google_genai:gemini-3.1-flash-lite:
+  - google_genai:gemini-3.5-flash-lite
+# Free-tier Gemini quota is 10-15 requests/min per model; stay under it (shared per process).
+requests_per_minute: 9

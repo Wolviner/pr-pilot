@@ -66,7 +66,7 @@ ignore = ["S101", "S603", "S607"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src", "mcp_servers"]
+files = ["src", "mcp_servers", "evals"]
 plugins = ["pydantic.mypy"]
 explicit_package_bases = true
 mypy_path = ["src", "."]

@@ -1,0 +1,33 @@
+{
+  "tasks": 35,
+  "ran": 35,
+  "errors": 0,
+  "skipped_budget": 0,
+  "total_cost_usd": 1.2133,
+  "mean_cost_usd": 0.0347,
+  "p90_cost_usd": 0.0692,
+  "mean_time_s": 347.4,
+  "p90_time_s": 638.1,
+  "mean_turns": 18.5,
+  "mean_tool_calls": 13.9,
+  "mean_attempts": 1.0,
+  "give_up_rate": 0.657,
+  "limit_trips": {
+    "loop_same_tool_call": 4,
+    "loop_same_diff": 5,
+    "max_turns_per_node.edit": 4
+  },
+  "guard_overhead_cost_usd": 0.00133,
+  "resolve_rate": 0.2,
+  "regression_rate": 0.0,
+  "localization_hit_rate": 1.0,
+  "false_block_rate": 0.038,
+  "resolve_rate_bugs": 0.269,
+  "enhancements_rejected_rate": 0.889,
+  "calls_share_by_model": {
+    "google_genai:gemini-3.5-flash-lite": 0.911,
+    "google_genai:gemini-3.6-flash": 0.053,
+    "google_genai:gemini-3.8-flash": 0.036
+  },
+  "judge_mean_overall": 3.59
+}

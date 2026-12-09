@@ -103,14 +103,19 @@ async def react_loop(
     tools: Sequence[BaseTool],
     *,
     max_steps: int,
+    wrap_up: str | None = None,
 ) -> list[BaseMessage]:
     """Minimal ReAct loop. Every model call and tool call is metered by the limit tracker.
 
-    Tool calls to tools outside the node's set are refused in code (and logged).
+    Tool calls to tools outside the node's set are refused in code (and logged). ``wrap_up`` is
+    appended once, two turns before the step budget runs out, so a model that is still exploring
+    gets told to finish instead of being cut off mid-search.
     """
     by_name = {t.name: t for t in tools}
     msgs: list[BaseMessage] = [SystemMessage(system), HumanMessage(user)]
-    for _ in range(max_steps):
+    for step in range(max_steps):
+        if wrap_up and max_steps >= 3 and step == max_steps - 2:
+            msgs.append(HumanMessage(wrap_up))
         ai: AIMessage = await ctx.llm.invoke(ctx.tracker, node, role, msgs, tools=tools)
         msgs.append(ai)
         if not ai.tool_calls:

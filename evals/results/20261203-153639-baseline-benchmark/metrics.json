@@ -1,0 +1,22 @@
+{
+  "tasks": 3,
+  "ran": 3,
+  "errors": 0,
+  "skipped_budget": 0,
+  "total_cost_usd": 0.0793,
+  "mean_cost_usd": 0.0264,
+  "p90_cost_usd": 0.0455,
+  "mean_time_s": 286.4,
+  "p90_time_s": 412.7,
+  "mean_turns": 18.7,
+  "mean_tool_calls": 13.0,
+  "mean_attempts": 1.0,
+  "give_up_rate": 0.333,
+  "limit_trips": {},
+  "guard_overhead_cost_usd": 0.00089,
+  "resolve_rate": 0.0,
+  "regression_rate": 0.667,
+  "localization_hit_rate": 1.0,
+  "false_block_rate": 0.0,
+  "judge_mean_overall": 5.0
+}

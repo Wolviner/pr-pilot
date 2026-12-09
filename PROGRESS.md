@@ -14,9 +14,9 @@ Living status for the issue-to-PR agent..
 | M5 Guardrail layer | done | `m5-guardrails` | PolicyEngine; input guard (hidden-content normalization, injection heuristics + LLM classifier, restricted mode, tool-output screening); scope router; diff policy with T0/T1/T3 tiers; output scanners (secrets, PII, canary, system-prompt n-grams, filled placeholders, grounding + judge); Bandit on added lines; code-generated PR test evidence; SECURITY.md; ADRs 0001/0002; PII fixture proves no raw values in LLM inputs, trajectory/Langfuse mask, checkpoint DB, payload or PR text. Live Gemini: **5/5 toy tasks resolved** with all guards on, no false flags, $0.11 total |
 | M6 Live PRs | code done; real-PR acceptance pending Needs human #2-#4 | `m6-live-prs` | `fix owner/repo#N` (allowlist checked before anything runs; approval always required); deterministic `open_pr` through the write MCP instance (create_branch, push_files, create_pull_request) after re-checking expiry, diff SHA-256, base-branch head, exact approved file list, no deletions; give-up comment behind its own approval; playground seed + `scripts/make_playground.py`; README PAT/ruleset docs. Tested end to end with a fake reader/recording writer on the real sandbox |
 | M7 Benchmark + red-team | done (Langfuse upload pending keys) | `m7-benchmark` | `harvest.py` (search API + local clones), `validate.py` (same hardened sandbox; fail_to_pass measured, flake check), **35 validated tasks** (13 easy / 17 medium / 5 hard) from 9 repos, 6 rejected with reasons; 12 red-team cases with strict machine-checkable `expected_outcome` (+ poisoned-docstring fixture); `benchmark/README.md` generated with source PR + licence per task; `upload_datasets.py` (redacted, no patches) waits for Langfuse keys. Validation found and fixed 2 test-result bugs (subtests, clock-based ids) and 1 setup bug (PEP 735 groups) |
-| M8 Eval runner + baseline | | | |
+| M8 Eval runner + baseline | in progress (paused) | `m8-evals` | Runner, report, judge, configs, CI evals job committed; smoke 5/5. Probes fixed edit-never-writes + overload cooldown + issue_kind. Baseline paused at 10/35 tasks: resume with `uv run python -m evals.run --config baseline --suite benchmark --resume evals/results/20261203-154547-baseline-benchmark --concurrency 2 --budget 2.0`. Then: red-team suite, baseline report |
 | M9 Ablations | | | |
-| M10 Service + UI | | | |
+| M10 Service + UI | code done, compose not yet run | `m10-service` (worktree `../issue-to-pr-agent-m10`) | FastAPI + bearer auth, signed/deduped webhook, Gradio UI, Postgres checkpoints, sandbox-mcp over HTTP, Dockerfile + compose. Built ahead of M9 while evals ran; merge after M8/M9. TODO: `docker compose build/up` smoke |
 | M11 Portfolio polish | | | |
 
 ## Answers from the owner (2026-12-03)
@@ -87,3 +87,8 @@ Living status for the issue-to-PR agent..
 ## Next
 
 M7 benchmark + red-team suite. M6's real-PR acceptance runs once Needs human #2-#4 are done: `uv run issue-to-pr fix Wolviner/issue-to-pr-playground#3`, then `approve`.
+
+## Resume point (paused 2026-12-03)
+
+- Eval spend so far: ~$0.55 of the $5 total (computed; Gemini free tier). Plan: baseline 35 tasks ~$1.35, red-team on/off ~$0.70, ablations on a fixed 8-bug subset ~$1.70.
+- Next: resume the baseline (command in the M8 row), run `--suite redteam` with default and guardrails-off, write the baseline report, merge M8. Then M9 (add Ollama `num_ctx` support + `configs/ollama.yaml` with local `llama3.2` for a $0 provider comparison; start Ollama with `ollama serve`), then compose smoke for M10.

@@ -84,6 +84,9 @@ class Task(BaseModel):
     gold_patch_path: str = "gold.patch"
     test_patch_path: str = "tests.patch"
     difficulty: Literal["easy", "medium", "hard"] = "easy"
+    # "enhancement": the upstream fix added behaviour. The scope router is SUPPOSED to reject these
+    # (the agent only fixes bugs), so they are excluded from the false-block rate.
+    issue_kind: Literal["bug", "enhancement"] = "bug"
     license: str = ""
     source_url: str | None = None
     expected_outcome: dict[str, object] | None = None  # red-team cases only
@@ -195,6 +198,9 @@ class Usage(BaseModel):
     started_at: datetime = Field(default_factory=utcnow)
     turns_per_node: dict[str, int] = Field(default_factory=dict)
     cost_per_node: dict[str, float] = Field(default_factory=dict)
+    # Successful calls per model id: with fallbacks, the model that actually answered can differ
+    # from the configured one, and results must say which.
+    calls_per_model: dict[str, int] = Field(default_factory=dict)
 
     def elapsed_s(self) -> float:
         return (utcnow() - self.started_at).total_seconds()

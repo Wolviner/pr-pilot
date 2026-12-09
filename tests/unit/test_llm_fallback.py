@@ -98,3 +98,33 @@ async def test_failed_call_cap_trips() -> None:
     tracker.limits = tracker.limits.model_copy(update={"max_failed_llm_calls": 0})
     with pytest.raises(LimitExceeded, match="max_failed_llm_calls"):
         await router.invoke(tracker, "plan_fix", "plan", [HumanMessage("hi")])
+
+
+async def test_overload_cooldown_is_shared_by_later_runs_then_expires() -> None:
+    from issue_to_pr import llm
+
+    failing = _Failing()
+    backup = ScriptedChatModel(script=[text("first"), text("second")])
+    router, tracker = _router({"fake:scripted": failing, "fake:backup": backup})
+    await router.invoke(tracker, "plan_fix", "plan", [HumanMessage("hi")])
+    assert llm.is_cooling_down("fake:scripted")
+    # a NEW run (fresh router + tracker) skips the overloaded primary without paying for it
+    router2, tracker2 = _router({"fake:scripted": failing, "fake:backup": backup})
+    out = await router2.invoke(tracker2, "plan_fix", "plan", [HumanMessage("hi")])
+    assert out.content == "second" and tracker2.usage.failed_calls == 0
+    # after the cooldown the primary is tried again
+    import time
+
+    assert not llm.is_cooling_down(
+        "fake:scripted", now=time.monotonic() + llm.OVERLOAD_COOLDOWN_S + 1
+    )
+
+
+async def test_cooldown_never_removes_the_last_candidate() -> None:
+    from issue_to_pr import llm
+
+    llm.mark_overloaded("fake:backup")
+    backup = ScriptedChatModel(script=[text("still served")])
+    router, tracker = _router({"fake:scripted": _Failing(), "fake:backup": backup})
+    out = await router.invoke(tracker, "plan_fix", "plan", [HumanMessage("hi")])
+    assert out.content == "still served"
