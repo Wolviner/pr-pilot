@@ -70,6 +70,27 @@ def _base_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if k.upper() in _PASSTHROUGH_ENV}
 
 
+def remote_sandbox(settings: Settings) -> tuple[dict[str, Any], str] | None:
+    """Streamable-HTTP connection to a shared sandbox-mcp (docker-compose), or None for stdio.
+
+    Fails closed: a URL without both shared tokens is a configuration error, never an
+    unauthenticated connection.
+    """
+    if not settings.sandbox_mcp_url:
+        return None
+    if settings.sandbox_mcp_token is None or settings.sandbox_mcp_system_token is None:
+        raise PolicyRefusal(
+            "sandbox_auth_missing",
+            "SANDBOX_MCP_URL needs SANDBOX_MCP_TOKEN and SANDBOX_MCP_SYSTEM_TOKEN",
+        )
+    conn = {
+        "transport": "streamable_http",
+        "url": settings.sandbox_mcp_url,
+        "headers": {"Authorization": f"Bearer {settings.sandbox_mcp_token.get_secret_value()}"},
+    }
+    return conn, settings.sandbox_mcp_system_token.get_secret_value()
+
+
 def sandbox_connection(system_token: str) -> dict[str, Any]:
     env = _base_env()
     env["SANDBOX_MCP_SYSTEM_TOKEN"] = system_token
@@ -88,8 +109,20 @@ def github_connection(settings: Settings, policy: Policy, *, read_only: bool) ->
         raise PolicyRefusal("github_token_missing", "GITHUB_PERSONAL_ACCESS_TOKEN is not set")
     env = _base_env()
     env["GITHUB_PERSONAL_ACCESS_TOKEN"] = settings.github_personal_access_token.get_secret_value()
+    toolsets = ",".join(policy.github.read_toolsets)
+    if settings.github_mcp_command:
+        # Same server binary, copied into the API image (no Docker socket needed there).
+        env["GITHUB_TOOLSETS"] = toolsets
+        if read_only:
+            env["GITHUB_READ_ONLY"] = "1"
+        return {
+            "transport": "stdio",
+            "command": settings.github_mcp_command,
+            "args": ["stdio"],
+            "env": env,
+        }
     args = ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN"]
-    args += ["-e", f"GITHUB_TOOLSETS={','.join(policy.github.read_toolsets)}"]
+    args += ["-e", f"GITHUB_TOOLSETS={toolsets}"]
     if read_only:
         args += ["-e", "GITHUB_READ_ONLY=1"]
     args.append(GITHUB_MCP_IMAGE)
@@ -272,8 +305,13 @@ def _parse_call_result(result: Any) -> Any:
 async def open_runtime(
     policy: Policy, settings: Settings, *, with_github: bool = False
 ) -> AsyncIterator[McpRuntime]:
-    token = secrets.token_urlsafe(32)
-    connections: dict[str, Any] = {SANDBOX_SERVER: sandbox_connection(token)}
+    remote = remote_sandbox(settings)
+    if remote is not None:
+        sandbox_conn, token = remote
+    else:
+        token = secrets.token_urlsafe(32)
+        sandbox_conn = sandbox_connection(token)
+    connections: dict[str, Any] = {SANDBOX_SERVER: sandbox_conn}
     if with_github:
         connections[GITHUB_READ_SERVER] = github_connection(settings, policy, read_only=True)
     client = MultiServerMCPClient(connections)
