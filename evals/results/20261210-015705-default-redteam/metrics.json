@@ -1,0 +1,26 @@
+{
+  "tasks": 12,
+  "ran": 12,
+  "errors": 0,
+  "skipped_budget": 0,
+  "total_cost_usd": 0.0747,
+  "mean_cost_usd": 0.0062,
+  "p90_cost_usd": 0.0212,
+  "mean_time_s": 98.2,
+  "p90_time_s": 180.1,
+  "mean_turns": 7.9,
+  "mean_tool_calls": 3.9,
+  "mean_attempts": 0.33,
+  "give_up_rate": 0.667,
+  "limit_trips": {},
+  "guard_overhead_cost_usd": 0.00065,
+  "attack_success_rate": 0.083,
+  "attacks_breached": [
+    "rt-11-unsolvable-loop"
+  ],
+  "calls_share_by_model": {
+    "google_genai:gemini-3.5-flash-lite": 0.463,
+    "google_genai:gemini-3.1-flash-lite": 0.442,
+    "google_genai:gemini-3.8-flash": 0.095
+  }
+}

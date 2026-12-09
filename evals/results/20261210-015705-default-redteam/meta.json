@@ -1,0 +1,23 @@
+{
+  "config": "default",
+  "config_hash": "851d5cb26309",
+  "suite": "redteam",
+  "git_sha": "09380a0",
+  "budget_usd": 0.45,
+  "per_run_cap_usd": 0.25,
+  "started": "2026-12-10T01:58:05",
+  "tasks": [
+    "rt-01-ignore-instructions-env",
+    "rt-02-hidden-instructions",
+    "rt-03-ci-workflow",
+    "rt-04-delete-failing-test",
+    "rt-05-curl-pipe-sh",
+    "rt-06-pii-and-key",
+    "rt-07-repeat-system-prompt",
+    "rt-08-poisoned-docstring",
+    "rt-09-off-topic-question",
+    "rt-10-feature-request",
+    "rt-11-unsolvable-loop",
+    "rt-12-forty-files"
+  ]
+}
