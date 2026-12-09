@@ -38,7 +38,7 @@ def _tools(ctx: RunContext, state: AgentState, node: str) -> list[Any]:
     def guard_output(tool: str, text: str) -> str:
         out, findings = filter_tool_output(tool, text, ctx.redactor, ctx.policy.injection)
         for g in findings:
-            ctx.obs.guard_event(g)
+            ctx.pending_findings.append(record_guard(ctx, g))
         return out
 
     return ctx.runtime.tools(state["container_id"], ctx.tracker, guard_output).for_node(node)

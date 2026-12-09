@@ -121,3 +121,6 @@ class RunContext:
     github_read: Any = None  # GitHubReader for live intake
     github_writer_factory: Any = None  # async context manager factory -> GitHubWriter
     extra: dict[str, Any] = field(default_factory=dict)
+    # Guard findings raised inside tool calls (e.g. injection text in a repo file). The node
+    # wrapper moves them into ``guard_findings`` state when the node ends, however it ends.
+    pending_findings: list[dict[str, Any]] = field(default_factory=list)

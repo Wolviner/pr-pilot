@@ -74,6 +74,10 @@ def guarded(name: str) -> Callable[[NodeFn], NodeFn]:
                         "status": "give_up",
                         "failure_reason": f"{name} failed: {type(exc).__name__}: {str(exc)[:300]}",
                     }
+            if ctx.pending_findings:
+                own = update.get("guard_findings", [])
+                update["guard_findings"] = [*own, *ctx.pending_findings]
+                ctx.pending_findings.clear()
             update["usage"] = ctx.tracker.usage.model_dump(mode="json")
             update["limits_snapshot"] = ctx.tracker.snapshot()
             return update
