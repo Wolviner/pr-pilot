@@ -1,0 +1,19 @@
+{
+  "config": "ollama",
+  "config_hash": "e59c708a1471",
+  "suite": "benchmark",
+  "git_sha": "cd3b693",
+  "budget_usd": 2.0,
+  "per_run_cap_usd": 0.25,
+  "started": "2026-12-04T00:16:28",
+  "tasks": [
+    "arrow-1033",
+    "attrs-1575",
+    "cachetools-435",
+    "humanize-205",
+    "marshmallow-2870",
+    "more-itertools-1275",
+    "python-tabulate-267",
+    "toolz-602"
+  ]
+}

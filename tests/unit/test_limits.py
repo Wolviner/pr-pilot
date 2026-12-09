@@ -143,3 +143,48 @@ def test_snapshot_restore_roundtrip() -> None:
 def test_unknown_model_fails_closed() -> None:
     with pytest.raises(KeyError):
         tracker().check_before_llm("edit", "openai:mystery", 10)
+
+
+def test_rereading_after_a_successful_write_is_not_a_loop() -> None:
+    t = tracker()
+    read = {"path": "src/x.py"}
+    for _ in range(2):  # read, read, write, read, read: never 3 identical reads of one version
+        t.before_tool("edit", "read_file", read)
+        t.before_tool("edit", "read_file", read)
+        t.before_tool("edit", "replace_in_file", {"path": "src/x.py", "old": "a", "new": "b"})
+        t.after_tool("edit", "replace_in_file", {}, "ok")
+        assert t.workspace_version >= 1
+
+
+def test_failed_write_does_not_reset_read_loop_counting() -> None:
+    t = tracker()
+    read = {"path": "src/x.py"}
+    t.before_tool("edit", "read_file", read)
+    t.before_tool("edit", "read_file", read)
+    t.before_tool("edit", "write_file", {"path": "src/x.py", "content": "x"})
+    t.after_tool("edit", "write_file", {}, "ERROR: path outside workspace")
+    with pytest.raises(LimitExceeded) as exc:
+        t.before_tool("edit", "read_file", read)
+    assert exc.value.limit == "loop_same_tool_call"
+
+
+def test_repeating_the_same_write_is_still_a_loop() -> None:
+    t = tracker()
+    write = {"path": "src/x.py", "old": "a", "new": "b"}
+    t.before_tool("edit", "replace_in_file", write)
+    t.after_tool("edit", "replace_in_file", write, "ok")
+    t.before_tool("edit", "replace_in_file", write)
+    t.after_tool("edit", "replace_in_file", write, "ok")
+    with pytest.raises(LimitExceeded):
+        t.before_tool("edit", "replace_in_file", write)
+
+
+def test_write_tools_match_policy_and_version_survives_restore() -> None:
+    from issue_to_pr.guardrails.limits import WRITE_TOOLS
+
+    assert set(load_policy().tool_classes.write) == WRITE_TOOLS
+    t = tracker()
+    t.after_tool("edit", "apply_patch", {}, "applied")
+    t2 = tracker()
+    t2.restore(t.snapshot())
+    assert t2.workspace_version == 1

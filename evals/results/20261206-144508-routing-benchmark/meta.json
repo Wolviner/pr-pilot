@@ -1,0 +1,19 @@
+{
+  "config": "routing",
+  "config_hash": "5ac30b7192d7",
+  "suite": "benchmark",
+  "git_sha": "010997c",
+  "budget_usd": 1.0,
+  "per_run_cap_usd": 0.25,
+  "started": "2026-12-06T14:45:08",
+  "tasks": [
+    "arrow-1033",
+    "attrs-1575",
+    "cachetools-435",
+    "humanize-205",
+    "marshmallow-2870",
+    "more-itertools-1275",
+    "python-tabulate-267",
+    "toolz-602"
+  ]
+}
