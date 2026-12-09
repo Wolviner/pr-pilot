@@ -1,6 +1,7 @@
 """Compare eval runs as a markdown table (goes into the README).
 
 uv run python -m evals.compare evals/results/<run-a> evals/results/<run-b> ...
+uv run python -m evals.compare --tasks ablation8 <runs...>   # same tasks in every row
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from evals.report import load_results, metrics
+from evals.suites import SUBSETS
 
 COLUMNS = [
     ("resolve_rate", "Resolve rate", "{:.0%}"),
@@ -28,13 +30,23 @@ COLUMNS = [
 ]
 
 
-def row(run_dir: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+def row(run_dir: Path, tasks: set[str] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
-    return meta, metrics(load_results(run_dir))
+    results = load_results(run_dir)
+    if tasks is not None:
+        results = [r for r in results if r["task_id"] in tasks]
+    return meta, metrics(results)
 
 
-def table(run_dirs: list[Path]) -> str:
-    rows = [row(d) for d in run_dirs]
+def expand_tasks(ids: list[str] | None) -> set[str] | None:
+    """Task ids or subset names (e.g. ``ablation8``) -> a set of task ids; None means all."""
+    if not ids:
+        return None
+    return {t for i in ids for t in SUBSETS.get(i, (i,))}
+
+
+def table(run_dirs: list[Path], tasks: set[str] | None = None) -> str:
+    rows = [row(d, tasks) for d in run_dirs]
     cols = [c for c in COLUMNS if any(m.get(c[0]) is not None for _, m in rows)]
     out = ["| Config | Suite | Tasks | " + " | ".join(c[1] for c in cols) + " |"]
     out.append("|---|---|---|" + "---|" * len(cols))
@@ -52,8 +64,12 @@ def table(run_dirs: list[Path]) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("runs", nargs="+")
+    ap.add_argument(
+        "--tasks", help="comma-separated task ids or subsets, so every row has the same tasks"
+    )
     args = ap.parse_args(argv)
-    print(table([Path(r) for r in args.runs]), end="")
+    ids = args.tasks.split(",") if args.tasks else None
+    print(table([Path(r) for r in args.runs], expand_tasks(ids)), end="")
     return 0
 
 

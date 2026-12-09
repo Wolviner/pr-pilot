@@ -10,11 +10,11 @@ from typing import Any
 import pytest
 
 import evals.run as runner
-from evals.compare import table
+from evals.compare import expand_tasks, table
 from evals.judge import agreement
 from evals.langfuse_experiment import publish_experiment
 from evals.report import load_results, metrics
-from evals.suites import load_suite
+from evals.suites import SUBSETS, load_suite
 from issue_to_pr.config import load_run_config
 
 
@@ -107,6 +107,10 @@ def test_metrics_and_compare(tmp_path: Path) -> None:
     (run / "results.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     t = table([run])
     assert "| baseline | benchmark | 2 | 50% |" in t and "Attack success" not in t
+    only_a = table([run], expand_tasks(["a"]))
+    assert "| baseline | benchmark | 1 | 100% |" in only_a
+    assert expand_tasks(["ablation8"]) == set(SUBSETS["ablation8"])
+    assert expand_tasks(None) is None
 
 
 def test_redteam_metrics() -> None:
