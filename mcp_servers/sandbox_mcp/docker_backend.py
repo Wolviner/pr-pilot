@@ -410,8 +410,10 @@ class DockerSandbox:
         ws = self.get(workspace_id)
         rel = self.policy.check_writable(path)
         self._check_realpath(ws, rel)
-        tracked = self._exec(ws, ["git", "ls-files", "--error-unmatch", rel])
-        if tracked.ok:
+        # Compare with the base snapshot commit, not the index: git_diff stages new files with
+        # intent-to-add, so a test the agent wrote would otherwise look tracked.
+        in_base = self._exec(ws, ["git", "cat-file", "-e", f"HEAD:{rel}"])
+        if in_base.ok:
             raise PolicyViolation("test_tampering", f"{rel} is a tracked file; refusing to delete")
         self._exec(ws, ["git", "rm", "-q", "--cached", "--ignore-unmatch", rel])
         res = self._exec(ws, ["rm", "-f", posixpath.join(WORKDIR, rel)])

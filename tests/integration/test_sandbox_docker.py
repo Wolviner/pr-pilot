@@ -234,6 +234,18 @@ def test_run_tests_structured_and_edit_roundtrip(sandbox: DockerSandbox, ws: Wor
     assert "+    return part / whole * 100" in diff and "test_new_percent.py" in diff
 
 
+def test_remove_new_file_after_diff_but_never_a_base_file(
+    sandbox: DockerSandbox, ws: Workspace
+) -> None:
+    """A discarded repro test can be removed even after git_diff staged it (intent-to-add)."""
+    sandbox.write_file(ws.workspace_id, "tests/test_issue_repro.py", "def test_x():\n    pass\n")
+    assert "test_issue_repro.py" in sandbox.git_diff(ws.workspace_id)
+    assert sandbox.remove_new_file(ws.workspace_id, "tests/test_issue_repro.py")
+    assert "test_issue_repro.py" not in sandbox.git_diff(ws.workspace_id)
+    with pytest.raises(PolicyViolation):
+        sandbox.remove_new_file(ws.workspace_id, "tests/test_ops.py")
+
+
 def test_keep_going_keeps_other_tests_when_one_file_fails_to_import(
     sandbox: DockerSandbox,
 ) -> None:
